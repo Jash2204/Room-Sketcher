@@ -74,7 +74,8 @@ describe('CommandHistory (defects #1 and #9 — proper command pattern)', () => 
   it('caps history size without breaking undo', () => {
     const history = new CommandHistory(5);
     let project = makeProject();
-    for (let i = 0; i < 10; i++) project = history.execute(project, makeAddCommand(`add${i}`, [makeItem()]));
+    for (let i = 0; i < 10; i++)
+      project = history.execute(project, makeAddCommand(`add${i}`, [makeItem()]));
     let undos = 0;
     while (history.canUndo) {
       project = history.undo(project);
@@ -87,7 +88,10 @@ describe('CommandHistory (defects #1 and #9 — proper command pattern)', () => 
 
 describe('remove with stacked dependants', () => {
   it('drops dependants to the floor and undo restores the whole stack', () => {
-    const desk = makeItem({ dims: { w: 1.4, d: 0.7, h: 0.75 }, position: { x: 0, y: 0.375, z: 0 } });
+    const desk = makeItem({
+      dims: { w: 1.4, d: 0.7, h: 0.75 },
+      position: { x: 0, y: 0.375, z: 0 },
+    });
     const lamp = makeItem({
       dims: { w: 0.3, d: 0.3, h: 0.5 },
       position: { x: 0.2, y: 1.0, z: 0 },
@@ -114,13 +118,25 @@ describe('duplicate', () => {
     const desk = makeItem();
     const lamp = makeItem({ supportId: desk.instanceId });
     const project = makeProject([desk, lamp]);
-    const result = makeDuplicateCommand('dup', project, [desk.instanceId, lamp.instanceId], { x: 0.4, z: 0.4 }, testId)!;
+    const result = makeDuplicateCommand(
+      'dup',
+      project,
+      [desk.instanceId, lamp.instanceId],
+      { x: 0.4, z: 0.4 },
+      testId,
+    )!;
     const next = applyCommand(project, result.command);
     expect(next.items).toHaveLength(4);
     const [deskClone, lampClone] = next.items.slice(2);
     expect(lampClone!.supportId).toBe(deskClone!.instanceId);
 
-    const soloResult = makeDuplicateCommand('dup lamp', project, [lamp.instanceId], { x: 0.4, z: 0.4 }, testId)!;
+    const soloResult = makeDuplicateCommand(
+      'dup lamp',
+      project,
+      [lamp.instanceId],
+      { x: 0.4, z: 0.4 },
+      testId,
+    )!;
     const next2 = applyCommand(project, soloResult.command);
     expect(next2.items[2]!.supportId).toBe(desk.instanceId); // external link kept
   });

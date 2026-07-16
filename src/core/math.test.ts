@@ -26,11 +26,15 @@ describe('degree/radian round trips', () => {
 });
 
 describe('rotationMatrixYXZ (canonical YXZ convention)', () => {
-  const apply = (euler: { x: number; y: number; z: number }, v: { x: number; y: number; z: number }) =>
-    mat3ApplyToVec3(rotationMatrixYXZ(euler), v);
+  const apply = (
+    euler: { x: number; y: number; z: number },
+    v: { x: number; y: number; z: number },
+  ) => mat3ApplyToVec3(rotationMatrixYXZ(euler), v);
 
   it('identity for zero rotation', () => {
-    expect(vecApproxEq(apply({ x: 0, y: 0, z: 0 }, { x: 1, y: 2, z: 3 }), { x: 1, y: 2, z: 3 })).toBe(true);
+    expect(
+      vecApproxEq(apply({ x: 0, y: 0, z: 0 }, { x: 1, y: 2, z: 3 }), { x: 1, y: 2, z: 3 }),
+    ).toBe(true);
   });
 
   it('yaw +90° maps +X → −Z and +Z → +X', () => {

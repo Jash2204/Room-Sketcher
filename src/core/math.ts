@@ -70,7 +70,9 @@ export function mat3Multiply(a: Mat3, b: Mat3): Mat3 {
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 3; c++) {
       out[r * 3 + c] =
-        a[r * 3 + 0]! * b[0 * 3 + c]! + a[r * 3 + 1]! * b[1 * 3 + c]! + a[r * 3 + 2]! * b[2 * 3 + c]!;
+        a[r * 3 + 0]! * b[0 * 3 + c]! +
+        a[r * 3 + 1]! * b[1 * 3 + c]! +
+        a[r * 3 + 2]! * b[2 * 3 + c]!;
     }
   }
   return out;

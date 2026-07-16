@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { worldAABB, obbOf, obbIntersects, rectIntersects, rectInsideRoom, itemFootprint } from './geometry';
+import {
+  worldAABB,
+  obbOf,
+  obbIntersects,
+  rectIntersects,
+  rectInsideRoom,
+  itemFootprint,
+} from './geometry';
 import { makeItem } from './fixtures';
 
 const deg = (d: number) => (d * Math.PI) / 180;
@@ -52,9 +59,17 @@ describe('OBB SAT intersection', () => {
     // Two 1×1 boxes at distance 1.2 on x: AABB of a 45°-rotated box reaches √2/2 ≈ 0.707
     // so AABBs overlap, but the actual rotated box corner only reaches the other box at < ~1.207.
     const a = obbOf({ w: 1, d: 1, h: 1 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0.5, z: 0 });
-    const rotated = obbOf({ w: 1, d: 1, h: 1 }, { x: 0, y: deg(45), z: 0 }, { x: 1.2, y: 0.5, z: 0 });
+    const rotated = obbOf(
+      { w: 1, d: 1, h: 1 },
+      { x: 0, y: deg(45), z: 0 },
+      { x: 1.2, y: 0.5, z: 0 },
+    );
     expect(obbIntersects(a, rotated)).toBe(true);
-    const rotatedFar = obbOf({ w: 1, d: 1, h: 1 }, { x: 0, y: deg(45), z: 0 }, { x: 1.21, y: 0.5, z: 0 });
+    const rotatedFar = obbOf(
+      { w: 1, d: 1, h: 1 },
+      { x: 0, y: deg(45), z: 0 },
+      { x: 1.21, y: 0.5, z: 0 },
+    );
     expect(obbIntersects(a, rotatedFar)).toBe(false);
   });
 
@@ -81,7 +96,10 @@ describe('floor-plane rectangles', () => {
   });
 
   it('itemFootprint falls back to the AABB for pitched/rolled items', () => {
-    const rolled = makeItem({ dims: { w: 2, d: 1, h: 0.5 }, rotationEuler: { x: 0, y: 0, z: deg(90) } });
+    const rolled = makeItem({
+      dims: { w: 2, d: 1, h: 0.5 },
+      rotationEuler: { x: 0, y: 0, z: deg(90) },
+    });
     const fp = itemFootprint(rolled);
     expect(fp.angle).toBe(0);
     expect(fp.halfW).toBeCloseTo(0.25, 10); // height became the x extent

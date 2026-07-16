@@ -11,10 +11,34 @@ export function wallsForRect(width: number, depth: number, height: number): Wall
   const hw = width / 2;
   const hd = depth / 2;
   return [
-    { id: 'wall-n', from: { x: -hw, z: -hd }, to: { x: hw, z: -hd }, height, thickness: DEFAULT_WALL_THICKNESS },
-    { id: 'wall-e', from: { x: hw, z: -hd }, to: { x: hw, z: hd }, height, thickness: DEFAULT_WALL_THICKNESS },
-    { id: 'wall-s', from: { x: hw, z: hd }, to: { x: -hw, z: hd }, height, thickness: DEFAULT_WALL_THICKNESS },
-    { id: 'wall-w', from: { x: -hw, z: hd }, to: { x: -hw, z: -hd }, height, thickness: DEFAULT_WALL_THICKNESS },
+    {
+      id: 'wall-n',
+      from: { x: -hw, z: -hd },
+      to: { x: hw, z: -hd },
+      height,
+      thickness: DEFAULT_WALL_THICKNESS,
+    },
+    {
+      id: 'wall-e',
+      from: { x: hw, z: -hd },
+      to: { x: hw, z: hd },
+      height,
+      thickness: DEFAULT_WALL_THICKNESS,
+    },
+    {
+      id: 'wall-s',
+      from: { x: hw, z: hd },
+      to: { x: -hw, z: hd },
+      height,
+      thickness: DEFAULT_WALL_THICKNESS,
+    },
+    {
+      id: 'wall-w',
+      from: { x: -hw, z: hd },
+      to: { x: -hw, z: -hd },
+      height,
+      thickness: DEFAULT_WALL_THICKNESS,
+    },
   ];
 }
 

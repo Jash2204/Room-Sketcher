@@ -13,13 +13,21 @@ const presets = new Map<string, FurniturePreset>([
 const resolve = (id: string) => presets.get(id);
 
 describe('findSupportAt', () => {
-  const desk = makeItem({ presetId: 'desk', dims: { w: 1.4, d: 0.7, h: 0.75 }, position: { x: 0, y: 0.375, z: 0 } });
-  const lamp = makeItem({ presetId: 'lamp', dims: { w: 0.3, d: 0.3, h: 0.5 }, position: { x: 3, y: 0.25, z: 3 } });
+  const desk = makeItem({
+    presetId: 'desk',
+    dims: { w: 1.4, d: 0.7, h: 0.75 },
+    position: { x: 0, y: 0.375, z: 0 },
+  });
+  const lamp = makeItem({
+    presetId: 'lamp',
+    dims: { w: 0.3, d: 0.3, h: 0.5 },
+    position: { x: 3, y: 0.25, z: 3 },
+  });
 
   it('finds a canSupport item under the point', () => {
-    expect(findSupportAt({ x: 0.2, z: 0.1 }, lamp.instanceId, [desk, lamp], resolve)?.instanceId).toBe(
-      desk.instanceId,
-    );
+    expect(
+      findSupportAt({ x: 0.2, z: 0.1 }, lamp.instanceId, [desk, lamp], resolve)?.instanceId,
+    ).toBe(desk.instanceId);
   });
 
   it('returns nothing off the footprint or over non-support items', () => {
@@ -35,18 +43,34 @@ describe('findSupportAt', () => {
       rotationEuler: { x: 0, y: Math.PI / 2, z: 0 },
     });
     // After 90° yaw the long side lies along z.
-    expect(findSupportAt({ x: 0, z: 0.9 }, null, [rotated], resolve)?.instanceId).toBe(rotated.instanceId);
+    expect(findSupportAt({ x: 0, z: 0.9 }, null, [rotated], resolve)?.instanceId).toBe(
+      rotated.instanceId,
+    );
     expect(findSupportAt({ x: 0.9, z: 0 }, null, [rotated], resolve)).toBeUndefined();
   });
 
   it('picks the highest support when several overlap', () => {
-    const low = makeItem({ presetId: 'desk', dims: { w: 2, d: 2, h: 0.4 }, position: { x: 0, y: 0.2, z: 0 } });
-    const high = makeItem({ presetId: 'shelf', dims: { w: 1, d: 1, h: 1.2 }, position: { x: 0, y: 0.6, z: 0 } });
-    expect(findSupportAt({ x: 0.1, z: 0 }, null, [low, high], resolve)?.instanceId).toBe(high.instanceId);
+    const low = makeItem({
+      presetId: 'desk',
+      dims: { w: 2, d: 2, h: 0.4 },
+      position: { x: 0, y: 0.2, z: 0 },
+    });
+    const high = makeItem({
+      presetId: 'shelf',
+      dims: { w: 1, d: 1, h: 1.2 },
+      position: { x: 0, y: 0.6, z: 0 },
+    });
+    expect(findSupportAt({ x: 0.1, z: 0 }, null, [low, high], resolve)?.instanceId).toBe(
+      high.instanceId,
+    );
   });
 
   it('never offers the moving item or its dependants (cycles impossible)', () => {
-    const shelf = makeItem({ presetId: 'shelf', dims: { w: 1, d: 1, h: 0.5 }, position: { x: 0, y: 0.25, z: 0 } });
+    const shelf = makeItem({
+      presetId: 'shelf',
+      dims: { w: 1, d: 1, h: 0.5 },
+      position: { x: 0, y: 0.25, z: 0 },
+    });
     const boxOnShelf = makeItem({
       presetId: 'desk',
       dims: { w: 0.5, d: 0.5, h: 0.3 },

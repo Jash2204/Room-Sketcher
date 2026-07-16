@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { wallsForRect, inwardNormal, nearestWall, snapToWallPlacement, wallYaw, wallLength } from './walls';
+import {
+  wallsForRect,
+  inwardNormal,
+  nearestWall,
+  snapToWallPlacement,
+  wallYaw,
+  wallLength,
+} from './walls';
 
 describe('wallsForRect', () => {
   it('always produces four walls with stable ids (defect #11)', () => {

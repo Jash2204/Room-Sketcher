@@ -32,7 +32,10 @@ function localToWorld(item: PlacedItem, lx: number, lz: number): { x: number; z:
   return { x: item.position.x + lx * c + lz * s, z: item.position.z - lx * s + lz * c };
 }
 
-export function clearanceZonesFor(item: PlacedItem, resolvePreset: PresetResolver): ClearanceZone[] {
+export function clearanceZonesFor(
+  item: PlacedItem,
+  resolvePreset: PresetResolver,
+): ClearanceZone[] {
   const preset = resolvePreset(item.presetId);
   const cl = preset?.clearances;
   if (!cl) return [];
@@ -42,7 +45,11 @@ export function clearanceZonesFor(item: PlacedItem, resolvePreset: PresetResolve
   const zones: ClearanceZone[] = [];
   const push = (kind: ZoneKind, lx: number, lz: number, hw: number, hd: number) => {
     const c = localToWorld(item, lx, lz);
-    zones.push({ itemId: item.instanceId, kind, rect: { cx: c.x, cz: c.z, halfW: hw, halfD: hd, angle: yaw } });
+    zones.push({
+      itemId: item.instanceId,
+      kind,
+      rect: { cx: c.x, cz: c.z, halfW: hw, halfD: hd, angle: yaw },
+    });
   };
   if (cl.front && cl.front > 0) push('front', 0, halfD + cl.front / 2, halfW, cl.front / 2);
   if (cl.back && cl.back > 0) push('back', 0, -(halfD + cl.back / 2), halfW, cl.back / 2);

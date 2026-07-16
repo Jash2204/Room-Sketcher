@@ -12,8 +12,7 @@ import { SCHEMA_VERSION, projectSchema } from '@shared/schemas';
 import { wallsForRect } from './walls';
 
 export type DeserializeResult =
-  | { ok: true; project: Project; warnings: string[] }
-  | { ok: false; error: string };
+  { ok: true; project: Project; warnings: string[] } | { ok: false; error: string };
 
 /** JSON.stringify with recursively sorted object keys (deterministic output). */
 export function stableStringify(value: unknown, space = 2): string {
@@ -87,16 +86,24 @@ function migrateV0toV1(data: Record<string, unknown>, warnings: string[]): Recor
       d: Math.max(0.05, numberOr(dimsRaw['d'], scale[2])),
       h: Math.max(0.05, numberOr(dimsRaw['h'], scale[1])),
     };
-    if (Math.abs(dims.w - scale[0]) > 1e-6 || Math.abs(dims.h - scale[1]) > 1e-6 || Math.abs(dims.d - scale[2]) > 1e-6) {
+    if (
+      Math.abs(dims.w - scale[0]) > 1e-6 ||
+      Math.abs(dims.h - scale[1]) > 1e-6 ||
+      Math.abs(dims.d - scale[2]) > 1e-6
+    ) {
       dims.w = Math.max(0.05, scale[0]);
       dims.h = Math.max(0.05, scale[1]);
       dims.d = Math.max(0.05, scale[2]);
-      warnings.push(`v0 item #${index} (${presetId}): stored dims disagreed with mesh scale — used the visual size`);
+      warnings.push(
+        `v0 item #${index} (${presetId}): stored dims disagreed with mesh scale — used the visual size`,
+      );
     }
     // v0 rotations used three.js default order 'XYZ'; ours is 'YXZ'. Only
     // single-axis rotations translate exactly — flag anything else.
     if ([rot[0], rot[1], rot[2]].filter((r) => Math.abs(r) > 1e-9).length > 1) {
-      warnings.push(`v0 item #${index} (${presetId}): multi-axis rotation imported approximately (XYZ → YXZ order change)`);
+      warnings.push(
+        `v0 item #${index} (${presetId}): multi-axis rotation imported approximately (XYZ → YXZ order change)`,
+      );
     }
     items.push({
       instanceId: crypto.randomUUID(),
@@ -129,7 +136,10 @@ function arr3(v: unknown, fallback: [number, number, number]): [number, number, 
   return fallback;
 }
 
-export function deserializeProject(json: string, knownPresetIds?: ReadonlySet<string>): DeserializeResult {
+export function deserializeProject(
+  json: string,
+  knownPresetIds?: ReadonlySet<string>,
+): DeserializeResult {
   let data: unknown;
   try {
     data = JSON.parse(json);
@@ -172,7 +182,9 @@ export function deserializeProject(json: string, knownPresetIds?: ReadonlySet<st
   const wallIds = new Set(project.room.walls.map((w) => w.id));
   for (const item of project.items) {
     if (item.supportId !== undefined && !ids.has(item.supportId)) {
-      warnings.push(`"${item.name ?? item.presetId}" referenced a missing support — dropped to the floor.`);
+      warnings.push(
+        `"${item.name ?? item.presetId}" referenced a missing support — dropped to the floor.`,
+      );
       delete item.supportId;
     }
     if (item.supportId === item.instanceId) {

@@ -77,8 +77,16 @@ describe('room stats', () => {
   it('counts floor items only — stacked and wall items take no floor space', () => {
     const room = makeRectRoom(5, 4, 2.8);
     const table = makeItem({ presetId: 'floor-box', dims: { w: 2, d: 1, h: 0.75 } });
-    const boxOnTable = makeItem({ presetId: 'floor-box', dims: { w: 1, d: 1, h: 0.3 }, supportId: table.instanceId });
-    const tv = makeItem({ presetId: 'tv-wall', dims: { w: 1.2, d: 0.05, h: 0.7 }, mountWallId: 'wall-n' });
+    const boxOnTable = makeItem({
+      presetId: 'floor-box',
+      dims: { w: 1, d: 1, h: 0.3 },
+      supportId: table.instanceId,
+    });
+    const tv = makeItem({
+      presetId: 'tv-wall',
+      dims: { w: 1.2, d: 0.05, h: 0.7 },
+      mountWallId: 'wall-n',
+    });
     const stats = roomStats(room, [table, boxOnTable, tv], resolveStat);
     expect(stats.floorArea).toBe(20);
     expect(stats.occupiedArea).toBeCloseTo(2, 12);
@@ -91,7 +99,9 @@ describe('bill of materials', () => {
   it('aggregates identical items and separates resized ones', () => {
     const chairPreset = makePreset({ id: 'chair', name: 'Dining Chair' });
     const resolve = (id: string) => (id === 'chair' ? chairPreset : undefined);
-    const chairs = [1, 2, 3].map(() => makeItem({ presetId: 'chair', dims: { w: 0.45, d: 0.45, h: 0.9 } }));
+    const chairs = [1, 2, 3].map(() =>
+      makeItem({ presetId: 'chair', dims: { w: 0.45, d: 0.45, h: 0.9 } }),
+    );
     const bigChair = makeItem({ presetId: 'chair', dims: { w: 0.6, d: 0.45, h: 0.9 } });
     const rows = billOfMaterials([...chairs, bigChair], resolve);
     expect(rows).toHaveLength(2);
@@ -110,7 +120,11 @@ describe('bill of materials', () => {
 
 describe('scene helpers', () => {
   it('instantiatePreset rests floor items on the floor and wall items at mount height', () => {
-    const sofa = instantiatePreset(makePreset({ defaultDims: { w: 2.2, d: 0.9, h: 0.85 } }), { x: 1, z: 0 }, testId);
+    const sofa = instantiatePreset(
+      makePreset({ defaultDims: { w: 2.2, d: 0.9, h: 0.85 } }),
+      { x: 1, z: 0 },
+      testId,
+    );
     expect(sofa.position.y).toBeCloseTo(0.425, 12);
     expect(sofa.snapToFloor).toBe(true);
     const tv = instantiatePreset(
@@ -130,14 +144,19 @@ describe('scene helpers', () => {
     const unrelated = makeItem();
     const project = makeProject([a, b, onB, onOnB, unrelated]);
     const ids = expandSelection(project, [a.instanceId]).sort();
-    expect(ids).toEqual(
-      [a.instanceId, b.instanceId, onB.instanceId, onOnB.instanceId].sort(),
-    );
+    expect(ids).toEqual([a.instanceId, b.instanceId, onB.instanceId, onOnB.instanceId].sort());
   });
 
   it('resolveRestingY follows the support chain', () => {
-    const desk = makeItem({ dims: { w: 1.4, d: 0.7, h: 0.75 }, position: { x: 0, y: 0.375, z: 0 } });
-    const lamp = makeItem({ dims: { w: 0.3, d: 0.3, h: 0.5 }, position: { x: 0, y: 0, z: 0 }, supportId: desk.instanceId });
+    const desk = makeItem({
+      dims: { w: 1.4, d: 0.7, h: 0.75 },
+      position: { x: 0, y: 0.375, z: 0 },
+    });
+    const lamp = makeItem({
+      dims: { w: 0.3, d: 0.3, h: 0.5 },
+      position: { x: 0, y: 0, z: 0 },
+      supportId: desk.instanceId,
+    });
     const project = makeProject([desk, lamp]);
     expect(resolveRestingY(project, lamp)).toBeCloseTo(1.0, 12);
   });

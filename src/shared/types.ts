@@ -27,14 +27,7 @@ export interface Dims {
   h: number;
 }
 
-export type Category =
-  | 'seating'
-  | 'bedroom'
-  | 'dining'
-  | 'living'
-  | 'storage'
-  | 'office'
-  | 'decor';
+export type Category = 'seating' | 'bedroom' | 'dining' | 'living' | 'storage' | 'office' | 'decor';
 
 export type MountType = 'floor' | 'wall' | 'freestanding';
 

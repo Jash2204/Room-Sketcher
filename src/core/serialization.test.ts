@@ -92,7 +92,10 @@ describe('v0 (prototype) migration', () => {
 
 describe('validation and repair on load', () => {
   it('rejects non-JSON and non-object files with readable errors', () => {
-    expect(deserializeProject('not json {')).toEqual({ ok: false, error: 'File is not valid JSON.' });
+    expect(deserializeProject('not json {')).toEqual({
+      ok: false,
+      error: 'File is not valid JSON.',
+    });
     expect(deserializeProject('[1,2,3]').ok).toBe(false);
   });
 

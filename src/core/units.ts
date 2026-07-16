@@ -86,7 +86,9 @@ export function parseFtIn(input: string): number | null {
   const neg = s.startsWith('-');
   const body = neg ? s.slice(1) : s;
   // feet + optional inches: 5' 10 1/2"
-  const ftIn = /^(\d+(?:\.\d+)?)\s*'\s*(?:(\d+(?:\.\d+)?)\s*(?:(\d+)\s*\/\s*(\d+))?\s*"?)?$/.exec(body);
+  const ftIn = /^(\d+(?:\.\d+)?)\s*'\s*(?:(\d+(?:\.\d+)?)\s*(?:(\d+)\s*\/\s*(\d+))?\s*"?)?$/.exec(
+    body,
+  );
   if (ftIn) {
     const feet = parseFloat(ftIn[1]!);
     let inches = ftIn[2] ? parseFloat(ftIn[2]) : 0;
@@ -98,7 +100,8 @@ export function parseFtIn(input: string): number | null {
   const inOnly = /^(\d+(?:\.\d+)?)\s*(?:(\d+)\s*\/\s*(\d+))?\s*"$/.exec(body);
   if (inOnly) {
     let inches = parseFloat(inOnly[1]!);
-    if (inOnly[2] && inOnly[3] && Number(inOnly[3]) !== 0) inches += Number(inOnly[2]) / Number(inOnly[3]);
+    if (inOnly[2] && inOnly[3] && Number(inOnly[3]) !== 0)
+      inches += Number(inOnly[2]) / Number(inOnly[3]);
     return neg ? -inches * IN : inches * IN;
   }
   // bare number = feet

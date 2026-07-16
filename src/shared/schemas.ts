@@ -10,7 +10,8 @@ export const SCHEMA_VERSION = 1;
 
 /** Hard sanity bounds (metres). Storage is always metres. */
 export const LIMITS = {
-  minDim: 0.05,
+  minDim: 0.01, // rugs and mirrors are legitimately ~1–3 cm thick
+
   maxDim: 50,
   minRoom: 1,
   maxRoom: 100,

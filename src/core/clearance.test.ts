@@ -42,7 +42,11 @@ describe('clearance zones', () => {
   });
 
   it('side clearances produce left and right zones', () => {
-    const bed = makeItem({ presetId: 'bed', dims: { w: 1.5, d: 2, h: 0.55 }, position: { x: 0, y: 0.275, z: 0 } });
+    const bed = makeItem({
+      presetId: 'bed',
+      dims: { w: 1.5, d: 2, h: 0.55 },
+      position: { x: 0, y: 0.275, z: 0 },
+    });
     const zones = clearanceZonesFor(bed, resolve);
     expect(zones.map((z) => z.kind)).toEqual(['left', 'right']);
     expect(zones[0]!.rect.cx).toBeCloseTo(-(0.75 + 0.35), 12);
@@ -83,7 +87,11 @@ describe('clearance violations', () => {
   });
 
   it('exempts items stacked on the zone owner and wall-mounted items', () => {
-    const desk = makeItem({ presetId: 'desk', dims: { w: 1.4, d: 0.7, h: 0.75 }, position: { x: 0, y: 0.375, z: 0 } });
+    const desk = makeItem({
+      presetId: 'desk',
+      dims: { w: 1.4, d: 0.7, h: 0.75 },
+      position: { x: 0, y: 0.375, z: 0 },
+    });
     const deskWithClearance = { ...desk, presetId: 'wardrobe' };
     const lampOnTop = makeItem({
       presetId: 'box',
@@ -91,7 +99,11 @@ describe('clearance violations', () => {
       position: { x: 0, y: 0.95, z: 0.8 },
       supportId: deskWithClearance.instanceId,
     });
-    const tv = makeItem({ presetId: 'tv-wall', position: { x: 0, y: 1.3, z: 0.85 }, mountWallId: 'wall-s' });
+    const tv = makeItem({
+      presetId: 'tv-wall',
+      position: { x: 0, y: 1.3, z: 0.85 },
+      mountWallId: 'wall-s',
+    });
     const violations = clearanceViolations([deskWithClearance, lampOnTop, tv], room, resolve);
     expect(violations).toHaveLength(0);
   });

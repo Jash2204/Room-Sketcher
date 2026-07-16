@@ -1,0 +1,151 @@
+/**
+ * Store integration tests: the critical interaction flows end-to-end at the
+ * state level (no browser/GPU needed thanks to the /core boundary).
+ */
+import { beforeEach, describe, expect, it } from 'vitest';
+import { deserializeProject, serializeProject } from '@core/index';
+import { FURNITURE_PRESETS } from '@catalogue/presets';
+import { __resetHistoryForTests, useScene } from './store';
+
+beforeEach(() => {
+  __resetHistoryForTests();
+  useScene.getState().newProject('Test');
+  useScene.getState().setOptions({
+    gridSnap: 0,
+    angleSnapDeg: 0,
+    collisionMode: 'warn',
+    keepInRoom: true,
+    edgeSnap: false,
+  });
+});
+
+const state = () => useScene.getState();
+
+describe('place → transform → edit dims → save → reload → identical scene', () => {
+  it('reproduces the scene exactly after a full editing session', () => {
+    // place
+    state().placePreset('sofa-3seat', { position: { x: 0, y: 0.425, z: 0 }, yaw: 0 });
+    const id = state().project.items[0]!.instanceId;
+
+    // transform via a coalesced gesture (like a gizmo drag)
+    state().beginGesture();
+    for (let i = 1; i <= 10; i++) {
+      state().transient([{ id, after: { position: { x: i * 0.1, y: 0.425, z: -0.5 } } }]);
+    }
+    state().endGesture('move');
+
+    // typed dims edit (single command, clamped by /core)
+    state().setItemDims(id, { w: 2.0, d: 0.9, h: 0.85 }, 'resize');
+
+    // typed rotation edit
+    state().setItemProps(id, { rotationEuler: { x: 0, y: Math.PI / 4, z: 0 } }, 'rotate');
+
+    const before = state().project;
+    const json = serializeProject(before);
+    const result = deserializeProject(json, new Set(FURNITURE_PRESETS.map((p) => p.id)));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.warnings).toEqual([]);
+    expect(result.project).toEqual(before); // deep equality — the whole scene
+    expect(serializeProject(result.project)).toBe(json); // byte-identical resave
+  });
+});
+
+describe('undo/redo through the store', () => {
+  it('a 10-step drag gesture is exactly one undo entry', () => {
+    state().placePreset('desk', { position: { x: 0, y: 0.375, z: 0 }, yaw: 0 });
+    const id = state().project.items[0]!.instanceId;
+    state().beginGesture();
+    for (let i = 1; i <= 10; i++) {
+      state().transient([{ id, after: { position: { x: i * 0.2, y: 0.375, z: 0 } } }]);
+    }
+    state().endGesture('move');
+    expect(state().project.items[0]!.position.x).toBeCloseTo(2.0, 10);
+
+    state().undo(); // undoes the WHOLE drag
+    expect(state().project.items[0]!.position.x).toBe(0);
+    state().undo(); // undoes the placement
+    expect(state().project.items).toHaveLength(0);
+    state().redo();
+    state().redo();
+    expect(state().project.items[0]!.position.x).toBeCloseTo(2.0, 10);
+  });
+
+  it('deleting a selection is undoable and restores selection targets', () => {
+    state().placePreset('armchair', { position: { x: 1, y: 0.425, z: 1 }, yaw: 0 });
+    const id = state().project.items[0]!.instanceId;
+    state().select([id]);
+    state().removeSelection();
+    expect(state().project.items).toHaveLength(0);
+    state().undo();
+    expect(state().project.items[0]!.instanceId).toBe(id);
+  });
+});
+
+describe('collision block mode', () => {
+  it('reverts a gesture that ends inside another item', () => {
+    state().placePreset('wardrobe', { position: { x: 0, y: 1.05, z: 0 }, yaw: 0 });
+    state().placePreset('dresser', { position: { x: 2, y: 0.45, z: 0 }, yaw: 0 });
+    state().setOptions({ collisionMode: 'block' });
+    const dresser = state().project.items[1]!;
+    state().beginGesture();
+    state().transient([{ id: dresser.instanceId, after: { position: { x: 0.1, y: 0.45, z: 0 } } }]);
+    state().endGesture('move');
+    // reverted to the pre-gesture position, with a warning toast
+    expect(state().project.items[1]!.position.x).toBe(2);
+    expect(state().toasts.some((t) => t.kind === 'warn')).toBe(true);
+  });
+
+  it('blocks placing a preset inside another item', () => {
+    state().setOptions({ collisionMode: 'block' });
+    state().placePreset('wardrobe', { position: { x: 0, y: 1.05, z: 0 }, yaw: 0 });
+    state().placePreset('wardrobe', { position: { x: 0.1, y: 1.05, z: 0 }, yaw: 0 });
+    expect(state().project.items).toHaveLength(1);
+  });
+});
+
+describe('grouping and duplication', () => {
+  it('groups select together and duplicate remaps group ids', () => {
+    state().placePreset('dining-table', { position: { x: 0, y: 0.375, z: 0 }, yaw: 0 });
+    state().placePreset('dining-chair', { position: { x: 0, y: 0.45, z: 1 }, yaw: 0 });
+    const [table, chair] = state().project.items;
+    state().select([table!.instanceId, chair!.instanceId], true);
+    state().groupSelection();
+    const groupId = state().project.items[0]!.groupId;
+    expect(groupId).toBeDefined();
+    expect(state().project.items[1]!.groupId).toBe(groupId);
+
+    // clicking one member selects the whole group
+    state().clearSelection();
+    state().select([table!.instanceId]);
+    expect(state().selection).toHaveLength(2);
+
+    state().duplicateSelection();
+    expect(state().project.items).toHaveLength(4);
+    const cloneGroup = state().project.items[2]!.groupId;
+    expect(cloneGroup).toBeDefined();
+    expect(cloneGroup).not.toBe(groupId);
+    expect(state().project.items[3]!.groupId).toBe(cloneGroup);
+  });
+});
+
+describe('room resize', () => {
+  it('is undoable and keeps wall-mounted items flush', () => {
+    state().placePreset('tv-wall', {
+      position: { x: 0, y: 1.35, z: -1.96 },
+      yaw: 0,
+      mountWallId: 'wall-n',
+    });
+    state().setItemProps(
+      state().project.items[0]!.instanceId,
+      { mountHeight: 1.0 },
+      'mount height',
+    );
+    state().setRoom({ depth: 6 });
+    const tv = state().project.items[0]!;
+    expect(state().project.room.depth).toBe(6);
+    expect(tv.position.z).toBeCloseTo(-3 + 0.04, 10);
+    state().undo();
+    expect(state().project.room.depth).toBe(4);
+  });
+});

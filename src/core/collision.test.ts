@@ -16,7 +16,10 @@ describe('collision detection', () => {
   });
 
   it('stacked items never collide with their support or dependants', () => {
-    const desk = makeItem({ dims: { w: 1.4, d: 0.7, h: 0.75 }, position: { x: 0, y: 0.375, z: 0 } });
+    const desk = makeItem({
+      dims: { w: 1.4, d: 0.7, h: 0.75 },
+      position: { x: 0, y: 0.375, z: 0 },
+    });
     const lamp = makeItem({
       dims: { w: 0.3, d: 0.3, h: 0.5 },
       position: { x: 0, y: 1.0, z: 0 },
@@ -27,7 +30,10 @@ describe('collision detection', () => {
   });
 
   it('items at different heights do not collide (3D, not footprint)', () => {
-    const sideboard = makeItem({ dims: { w: 1.8, d: 0.4, h: 0.5 }, position: { x: 0, y: 0.25, z: 0 } });
+    const sideboard = makeItem({
+      dims: { w: 1.8, d: 0.4, h: 0.5 },
+      position: { x: 0, y: 0.25, z: 0 },
+    });
     const wallTv = makeItem({
       dims: { w: 1.2, d: 0.05, h: 0.7 },
       position: { x: 0, y: 1.4, z: 0 },
@@ -53,7 +59,10 @@ describe('room bounds', () => {
 
   it('validatePlacement combines both checks', () => {
     const item = makeItem({ position: { x: 1.9, y: 0.5, z: 0 } });
-    const result = validatePlacement(item, [item], room, { checkCollisions: true, checkRoom: true });
+    const result = validatePlacement(item, [item], room, {
+      checkCollisions: true,
+      checkRoom: true,
+    });
     expect(result.valid).toBe(false);
     expect(result.outsideRoom).toBe(true);
     const off = validatePlacement(item, [item], room, { checkCollisions: false, checkRoom: false });
@@ -78,6 +87,6 @@ describe('validation clamps (nothing can NaN the scene)', () => {
   });
 
   it('applies global sanity bounds without a preset', () => {
-    expect(clampDims({ w: 0, d: 1000, h: 1 })).toEqual({ w: 0.05, d: 50, h: 1 });
+    expect(clampDims({ w: 0, d: 1000, h: 1 })).toEqual({ w: 0.01, d: 50, h: 1 });
   });
 });

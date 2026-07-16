@@ -30,7 +30,10 @@ describe('restingY (snap-to-floor under rotation — prototype defect #3)', () =
 
 describe('topSurfaceY', () => {
   it('reports the world AABB top', () => {
-    const desk = makeItem({ dims: { w: 1.4, d: 0.7, h: 0.75 }, position: { x: 0, y: 0.375, z: 0 } });
+    const desk = makeItem({
+      dims: { w: 1.4, d: 0.7, h: 0.75 },
+      position: { x: 0, y: 0.375, z: 0 },
+    });
     expect(topSurfaceY(desk)).toBeCloseTo(0.75, 12);
   });
 });

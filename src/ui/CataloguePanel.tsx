@@ -1,0 +1,244 @@
+/**
+ * Left sidebar: room setup + searchable furniture bank + custom presets.
+ * Items support HTML5 drag-to-place (ghost preview over the viewport) and
+ * click-to-arm placement as the keyboard-accessible fallback.
+ */
+import { useMemo, useState } from 'react';
+import type { CustomPreset, FurniturePreset } from '@shared/types';
+import { formatLength, metresToUnit, parseLength, unitToMetres } from '@core/index';
+import { useScene } from '@ui/store';
+import { saveCustomPreset, deleteCustomPreset } from '@persistence/local';
+import { NumberField } from './NumberField';
+
+export function CataloguePanel() {
+  const [query, setQuery] = useState('');
+  const [showCustomForm, setShowCustomForm] = useState(false);
+  const allPresets = useScene((s) => s.allPresets);
+  const customPresets = useScene((s) => s.customPresets);
+  const ghost = useScene((s) => s.ghost);
+
+  const presets = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = allPresets();
+    if (!q) return list;
+    return list.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.category.includes(q) ||
+        p.tags?.some((t) => t.toLowerCase().includes(q)),
+    );
+  }, [query, allPresets, customPresets]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="panel catalogue-panel">
+      <RoomSection />
+      <div className="panel-title">
+        Furniture
+        <button
+          className="mini"
+          onClick={() => setShowCustomForm((v) => !v)}
+          title="Create a custom item"
+        >
+          {showCustomForm ? '×' : '+ Custom'}
+        </button>
+      </div>
+      {showCustomForm ? <CustomPresetForm onDone={() => setShowCustomForm(false)} /> : null}
+      <input
+        className="search"
+        placeholder="Search…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        aria-label="Search furniture"
+      />
+      {ghost ? (
+        <div className="hint">Click in the room to place · Esc to cancel</div>
+      ) : (
+        <div className="hint">Drag into the room, or click to arm placement</div>
+      )}
+      <div className="catalogue-list" role="list">
+        {presets.map((preset) => (
+          <CatalogueItem key={preset.id} preset={preset} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CatalogueItem({ preset }: { preset: FurniturePreset }) {
+  const units = useScene((s) => s.project.room.units);
+  const custom = 'custom' in preset && (preset as CustomPreset).custom;
+  const { w, d, h } = preset.defaultDims;
+
+  const arm = () => {
+    const s = useScene.getState();
+    s.setGhost({
+      presetId: preset.id,
+      position: { x: 0, y: h / 2, z: 0 },
+      yaw: 0,
+      valid: false,
+    });
+  };
+
+  return (
+    <div
+      className="catalogue-item"
+      role="listitem"
+      tabIndex={0}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData('application/x-roomsketcher-preset', preset.id);
+        e.dataTransfer.effectAllowed = 'copy';
+        arm();
+      }}
+      onClick={arm}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          // Keyboard path: place directly at the room centre.
+          const s = useScene.getState();
+          s.placePreset(preset.id, { position: { x: 0, y: h / 2, z: 0 }, yaw: 0 });
+        }
+      }}
+      title={`${preset.name} — drag into the room`}
+    >
+      <span className="swatch" style={{ background: preset.color ?? '#666' }} />
+      <span className="ci-info">
+        <span className="ci-name">
+          {preset.name}
+          {preset.mount === 'wall' ? ' 🧱' : ''}
+          {custom ? ' ✳' : ''}
+        </span>
+        <span className="ci-dims">
+          {formatLength(w, units)} × {formatLength(d, units)} × {formatLength(h, units)}
+        </span>
+      </span>
+      {custom ? (
+        <button
+          className="mini danger"
+          onClick={(e) => {
+            e.stopPropagation();
+            void deleteCustomPreset(preset.id);
+          }}
+          title="Delete custom preset"
+        >
+          ×
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function RoomSection() {
+  const room = useScene((s) => s.project.room);
+  const setRoom = useScene((s) => s.setRoom);
+  const setRoomAppearance = useScene((s) => s.setRoomAppearance);
+  const units = room.units;
+
+  const field = (label: string, key: 'width' | 'depth' | 'height') => (
+    <NumberField
+      label={label}
+      value={units === 'ft-in' ? room[key] : metresToUnit(room[key], units)}
+      suffix={units === 'ft-in' ? '' : units}
+      step={units === 'mm' ? 50 : units === 'cm' ? 5 : 0.1}
+      format={(v) =>
+        units === 'ft-in' ? formatLength(v, 'ft-in') : v.toFixed(units === 'mm' ? 0 : 1)
+      }
+      parse={(t) => parseLength(t, units)}
+      onCommit={(v) => setRoom({ [key]: units === 'ft-in' ? v : unitToMetres(v, units) })}
+    />
+  );
+
+  return (
+    <div className="prop-group room-section">
+      <div className="panel-title">Room</div>
+      {field('Width', 'width')}
+      {field('Depth', 'depth')}
+      {field('Height', 'height')}
+      <div className="btn-row">
+        <label className="check">
+          Floor
+          <input
+            type="color"
+            value={room.floorColor ?? '#2a2a3e'}
+            onChange={(e) => setRoomAppearance({ floorColor: e.target.value })}
+            aria-label="Floor colour"
+          />
+        </label>
+        <label className="check">
+          Walls
+          <input
+            type="color"
+            value={room.wallColor ?? '#233a5e'}
+            onChange={(e) => setRoomAppearance({ wallColor: e.target.value })}
+            aria-label="Wall colour"
+          />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+function CustomPresetForm({ onDone }: { onDone: () => void }) {
+  const [name, setName] = useState('My item');
+  const [w, setW] = useState(1);
+  const [d, setD] = useState(0.5);
+  const [h, setH] = useState(1);
+  const [mount, setMount] = useState<'floor' | 'wall'>('floor');
+  const [color, setColor] = useState('#5a6a7a');
+  const [canSupport, setCanSupport] = useState(false);
+
+  const save = async () => {
+    const preset: CustomPreset = {
+      id: `custom-${crypto.randomUUID()}`,
+      name: name.trim() || 'Custom item',
+      category: 'decor',
+      mount,
+      defaultDims: {
+        w: Math.max(0.05, w),
+        d: Math.max(0.05, d),
+        h: Math.max(0.05, h),
+      },
+      color,
+      custom: true,
+      ...(canSupport ? { canSupport: true } : {}),
+    };
+    await saveCustomPreset(preset);
+    onDone();
+  };
+
+  return (
+    <div className="custom-form">
+      <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Custom item name" />
+      <div className="btn-row">
+        <NumberField label="W" value={w} suffix="m" step={0.05} onCommit={setW} />
+        <NumberField label="D" value={d} suffix="m" step={0.05} onCommit={setD} />
+        <NumberField label="H" value={h} suffix="m" step={0.05} onCommit={setH} />
+      </div>
+      <div className="btn-row">
+        <select
+          value={mount}
+          onChange={(e) => setMount(e.target.value as 'floor' | 'wall')}
+          aria-label="Mount type"
+        >
+          <option value="floor">Floor</option>
+          <option value="wall">Wall-mounted</option>
+        </select>
+        <input
+          type="color"
+          value={color}
+          onChange={(e) => setColor(e.target.value)}
+          aria-label="Colour"
+        />
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={canSupport}
+            onChange={(e) => setCanSupport(e.target.checked)}
+          />
+          Stackable top
+        </label>
+      </div>
+      <button onClick={() => void save()}>Save preset</button>
+    </div>
+  );
+}

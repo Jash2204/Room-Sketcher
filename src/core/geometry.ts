@@ -46,7 +46,10 @@ export function worldAABB(dims: Dims, rotationEuler: Vec3, position: Vec3): AABB
   const m = rotationMatrixYXZ(rotationEuler);
   const e = [dims.w / 2, dims.h / 2, dims.d / 2];
   const ext = [0, 1, 2].map(
-    (r) => Math.abs(m[r * 3]!) * e[0]! + Math.abs(m[r * 3 + 1]!) * e[1]! + Math.abs(m[r * 3 + 2]!) * e[2]!,
+    (r) =>
+      Math.abs(m[r * 3]!) * e[0]! +
+      Math.abs(m[r * 3 + 1]!) * e[1]! +
+      Math.abs(m[r * 3 + 2]!) * e[2]!,
   );
   return {
     min: { x: position.x - ext[0]!, y: position.y - ext[1]!, z: position.z - ext[2]! },
@@ -91,7 +94,11 @@ function projectedRadius(obb: OBB, axis: Vec3): number {
  * `eps` shrinks boxes slightly so exactly-touching faces don't count as overlap.
  */
 export function obbIntersects(a: OBB, b: OBB, eps = 1e-6): boolean {
-  const t: Vec3 = { x: b.center.x - a.center.x, y: b.center.y - a.center.y, z: b.center.z - a.center.z };
+  const t: Vec3 = {
+    x: b.center.x - a.center.x,
+    y: b.center.y - a.center.y,
+    z: b.center.z - a.center.z,
+  };
   const axes: Vec3[] = [...a.axes, ...b.axes];
   for (const aa of a.axes) {
     for (const bb of b.axes) {
