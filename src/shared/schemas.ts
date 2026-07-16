@@ -1,0 +1,124 @@
+/**
+ * Runtime validation (zod v4) for everything that crosses a persistence or
+ * network boundary. These schemas are the authority on what a valid Project is;
+ * the interfaces in types.ts mirror them.
+ */
+import { z } from 'zod';
+import type { Project } from './types';
+
+export const SCHEMA_VERSION = 1;
+
+/** Hard sanity bounds (metres). Storage is always metres. */
+export const LIMITS = {
+  minDim: 0.05,
+  maxDim: 50,
+  minRoom: 1,
+  maxRoom: 100,
+  maxPosition: 500,
+} as const;
+
+const finite = z.number().refine((v) => Number.isFinite(v), 'must be a finite number');
+
+export const vec3Schema = z.object({ x: finite, y: finite, z: finite });
+export const vec2Schema = z.object({ x: finite, z: finite });
+
+export const dimsSchema = z.object({
+  w: z.number().min(LIMITS.minDim).max(LIMITS.maxDim),
+  d: z.number().min(LIMITS.minDim).max(LIMITS.maxDim),
+  h: z.number().min(LIMITS.minDim).max(LIMITS.maxDim),
+});
+
+export const categorySchema = z.enum([
+  'seating',
+  'bedroom',
+  'dining',
+  'living',
+  'storage',
+  'office',
+  'decor',
+]);
+
+export const mountTypeSchema = z.enum(['floor', 'wall', 'freestanding']);
+export const displayUnitSchema = z.enum(['m', 'cm', 'mm', 'ft-in']);
+
+export const clearancesSchema = z.object({
+  front: z.number().min(0).max(5).optional(),
+  back: z.number().min(0).max(5).optional(),
+  sides: z.number().min(0).max(5).optional(),
+});
+
+export const furniturePresetSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  category: categorySchema,
+  mount: mountTypeSchema,
+  defaultDims: dimsSchema,
+  minDims: dimsSchema.optional(),
+  maxDims: dimsSchema.optional(),
+  clearances: clearancesSchema.optional(),
+  clearanceSource: z.string().optional(),
+  canSupport: z.boolean().optional(),
+  modelRef: z.string().optional(),
+  thumbnail: z.string().optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  tags: z.array(z.string()).optional(),
+});
+
+export const customPresetSchema = furniturePresetSchema.extend({ custom: z.literal(true) });
+
+export const placedItemSchema = z.object({
+  instanceId: z.uuid(),
+  presetId: z.string().min(1),
+  position: z.object({
+    x: z.number().min(-LIMITS.maxPosition).max(LIMITS.maxPosition),
+    y: z.number().min(-LIMITS.maxPosition).max(LIMITS.maxPosition),
+    z: z.number().min(-LIMITS.maxPosition).max(LIMITS.maxPosition),
+  }),
+  rotationEuler: vec3Schema,
+  dims: dimsSchema,
+  snapToFloor: z.boolean(),
+  supportId: z.uuid().optional(),
+  mountWallId: z.string().optional(),
+  mountHeight: z.number().min(0).max(LIMITS.maxRoom).optional(),
+  locked: z.boolean().optional(),
+  groupId: z.string().optional(),
+  name: z.string().max(200).optional(),
+});
+
+export const wallSegmentSchema = z.object({
+  id: z.string().min(1),
+  from: vec2Schema,
+  to: vec2Schema,
+  height: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
+  thickness: z.number().min(0).max(2).optional(),
+  openings: z.array(z.unknown()).optional(),
+});
+
+export const roomConfigSchema = z.object({
+  width: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
+  depth: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
+  height: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
+  walls: z.array(wallSegmentSchema),
+  units: displayUnitSchema,
+  floorColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+  wallColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
+});
+
+export const projectSchema: z.ZodType<Project> = z.object({
+  id: z.uuid(),
+  name: z.string().min(1).max(200),
+  room: roomConfigSchema,
+  items: z.array(placedItemSchema),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
+  schemaVersion: z.number().int().min(0),
+});
