@@ -3,8 +3,8 @@
  * the exact same validated import path as user files (deserializeProject) —
  * so templates continuously exercise import/migration for free.
  */
-import type { PlacedItem, Project } from '@shared/types';
-import { createProject, deserializeProject, serializeProject } from '@core/index';
+import type { PlacedItem, Project, RoomCut } from '@shared/types';
+import { buildRoomConfig, createProject, deserializeProject, serializeProject } from '@core/index';
 import { FURNITURE_PRESETS } from './presets';
 import type { DeserializeResult } from '@core/index';
 
@@ -39,10 +39,29 @@ function item(
   };
 }
 
-function project(name: string, w: number, d: number, h: number, items: PlacedItem[]): string {
-  const p: Project = { ...createProject(name, { width: w, depth: d, height: h }), items };
+function project(
+  name: string,
+  w: number,
+  d: number,
+  h: number,
+  items: PlacedItem[],
+  cuts: RoomCut[] = [],
+): string {
+  const base = createProject(name, { width: w, depth: d, height: h });
+  const p: Project = {
+    ...base,
+    room: cuts.length > 0 ? buildRoomConfig(w, d, h, 'm', cuts) : base.room,
+    items,
+  };
   return serializeProject(p);
 }
+
+const cut = (corner: RoomCut['corner'], width: number, depth: number): RoomCut => ({
+  id: crypto.randomUUID(),
+  corner,
+  width,
+  depth,
+});
 
 function buildLivingRoom(): string {
   const rug = item('rug', 0, 0.55, 0, { position: { x: 0, y: 0.01, z: 0.55 } });
@@ -111,6 +130,27 @@ function buildTemplates(): RoomTemplate[] {
       name: 'Home Office',
       description: 'Desk with lamp, shelving, reading corner',
       json: buildHomeOffice(),
+    },
+    // From the measured floor plans ("room measurements.pdf"), cm → m.
+    // Door/window positions become wall openings in a later milestone.
+    {
+      id: 'main-bedroom-plan',
+      name: 'Main Bedroom (measured)',
+      description: 'L-shape: 2.86 × 4.26 m with a 0.61 × 2.13 m corner notch',
+      json: project('Main Bedroom', 2.86, 4.26, 2.5, [], [cut('ne', 0.61, 2.13)]),
+    },
+    {
+      id: 'jash-room-plan',
+      name: "Jash's Room (measured)",
+      description: 'Staircase shape: storage closet + entry step cut from one corner',
+      json: project(
+        "Jash's Room",
+        2.86,
+        4.26,
+        2.5,
+        [],
+        [cut('nw', 1.27, 1.03), cut('nw', 0.51, 2.13)],
+      ),
     },
   ];
 }

@@ -155,7 +155,12 @@ export function TransformGizmo() {
         }
         probe.position = { x, y, z };
         if (options.keepInRoom && !supportId) {
-          const clamped = clampToRoom(probe, room, probe.position);
+          // Polygon rooms can't axis-clamp into a notch; the fallback is the
+          // item's current (last valid) position, so the drag stops there.
+          const lastValid = s.project.items.find(
+            (i) => i.instanceId === primaryStart.instanceId,
+          )?.position;
+          const clamped = clampToRoom(probe, room, probe.position, lastValid);
           x = clamped.x;
           z = clamped.z;
         }

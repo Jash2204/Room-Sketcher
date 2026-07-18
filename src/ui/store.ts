@@ -5,7 +5,15 @@
  * into exactly one command via beginGesture / transient / endGesture.
  */
 import { create } from 'zustand';
-import type { CustomPreset, Dims, FurniturePreset, PlacedItem, Project, Vec3 } from '@shared/types';
+import type {
+  CustomPreset,
+  Dims,
+  FurniturePreset,
+  PlacedItem,
+  Project,
+  RoomCut,
+  Vec3,
+} from '@shared/types';
 import {
   CommandHistory,
   type Command,
@@ -120,7 +128,7 @@ interface SceneStore {
   applyAlign: (axis: AlignAxis, mode: AlignMode) => void;
   applyDistribute: (axis: AlignAxis) => void;
   applyAlignToWall: () => void;
-  setRoom: (partial: { width?: number; depth?: number; height?: number }) => void;
+  setRoom: (partial: { width?: number; depth?: number; height?: number; cuts?: RoomCut[] }) => void;
   setRoomAppearance: (partial: { floorColor?: string; wallColor?: string }) => void;
   setUnits: (units: Project['room']['units']) => void;
   renameProject: (name: string) => void;
@@ -351,7 +359,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   setRoom: (partial) => {
     const state = get();
-    state.exec(makeRoomCommand('room size', state.project, partial));
+    state.exec(makeRoomCommand('room shape', state.project, partial));
   },
 
   setRoomAppearance: (partial) => {

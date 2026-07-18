@@ -8,6 +8,7 @@ export * from './units';
 export * from './validation';
 export * from './placement';
 export * from './walls';
+export * from './roomPlan';
 export * from './commands';
 export * from './scene';
 export * from './serialization';

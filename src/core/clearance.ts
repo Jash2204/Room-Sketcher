@@ -9,7 +9,14 @@
  */
 import type { PlacedItem, RoomConfig } from '@shared/types';
 import type { PresetResolver } from './stacking';
-import { rectIntersects, rectInsideRoom, itemFootprint, type Rect2D } from './geometry';
+import {
+  rectIntersects,
+  rectInsideRoom,
+  rectCorners,
+  itemFootprint,
+  type Rect2D,
+} from './geometry';
+import { polygonContainsQuad } from './roomPlan';
 
 export type ZoneKind = 'front' | 'back' | 'left' | 'right';
 
@@ -74,7 +81,10 @@ export function clearanceViolations(
   const violations: ClearanceViolation[] = [];
   for (const item of items) {
     for (const zone of clearanceZonesFor(item, resolvePreset)) {
-      if (!rectInsideRoom(zone.rect, room.width, room.depth, 1e-3)) {
+      const zoneInside = room.floorPlan
+        ? polygonContainsQuad(room.floorPlan, rectCorners(zone.rect), 1e-3)
+        : rectInsideRoom(zone.rect, room.width, room.depth, 1e-3);
+      if (!zoneInside) {
         violations.push({ zone, against: 'wall' });
       }
       for (const other of items) {

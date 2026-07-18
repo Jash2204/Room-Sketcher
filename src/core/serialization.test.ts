@@ -90,6 +90,19 @@ describe('v0 (prototype) migration', () => {
   });
 });
 
+describe('v1 → v2 migration', () => {
+  it('loads a v1 (pre-floor-plan) file as a plain rectangle at the current version', () => {
+    const doc = JSON.parse(serializeProject(makeProject([makeItem()])));
+    doc.schemaVersion = 1; // pretend it was written by the v1 app
+    const result = deserializeProject(JSON.stringify(doc));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(result.project.room.floorPlan).toBeUndefined();
+    expect(result.project.items).toHaveLength(1);
+  });
+});
+
 describe('validation and repair on load', () => {
   it('rejects non-JSON and non-object files with readable errors', () => {
     expect(deserializeProject('not json {')).toEqual({

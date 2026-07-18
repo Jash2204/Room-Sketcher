@@ -353,6 +353,59 @@ body {
   gap: 6px;
 }
 
+.cutouts {
+  margin-top: 8px;
+  border-top: 1px solid #0f346055;
+  padding-top: 6px;
+}
+
+.cutouts-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--blue);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+}
+
+.cutouts-hint {
+  color: var(--muted);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  flex: 1;
+}
+
+.cutout-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.cutout-row select {
+  background: #1a2340;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 3px 2px;
+  font-size: 11px;
+  width: 86px;
+  flex-shrink: 0;
+}
+
+.cutout-row .numfield {
+  margin-bottom: 0;
+  flex: 1;
+}
+
+.cutout-row .numfield-label {
+  width: 12px;
+}
+
 .custom-form input[type='text'],
 .custom-form > input {
   background: #1a2340;

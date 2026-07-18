@@ -53,7 +53,17 @@ type Migration = (data: Record<string, unknown>, warnings: string[]) => Record<s
 /** migrations[n] takes a version-n document to version n+1. */
 const migrations: Record<number, Migration> = {
   0: migrateV0toV1,
+  1: migrateV1toV2,
 };
+
+/**
+ * v2 adds optional non-rectangular floor plans (room.cuts / room.floorPlan /
+ * wall.inward). Every v1 document is a valid v2 document — plain rectangles —
+ * so the migration only stamps the version.
+ */
+function migrateV1toV2(data: Record<string, unknown>): Record<string, unknown> {
+  return { ...data, schemaVersion: 2 };
+}
 
 /**
  * v0 = the throwaway prototype's format:

@@ -56,7 +56,12 @@ without touching core, engine, or UI.
 
 Implemented and tested:
 
-- Room setup (W/D/H), four-wall data model with stable ids, floor/wall colours
+- Room setup (W/D/H), wall-segment data model with stable ids, floor/wall colours
+- **Non-rectangular rooms**: subtract rectangular cut-outs from any corner
+  (L-shapes; overlapping cuts union into staircase shapes for closets/entry
+  steps). The floor polygon is traced in `/core` (`roomPlan.ts`); containment,
+  collision, clearance, stats, wall mounting, and edge snapping are all
+  polygon-aware. Schema v2 with automatic migration of older saves
 - Renderer-side wall fading (walls between camera and room fade out)
 - Data-driven catalogue (25 presets), search, custom user presets
 - **Procedural parametric furniture models** (`src/engine/models.tsx`): sofas
@@ -92,9 +97,9 @@ Implemented and tested:
 - Live room stats (floor area, occupied, % free)
 
 Deferred (seams exist): cloud backend + auth (milestone 6), GLTF assets,
-GLB/PNG/PDF export, doors/windows (`WallSegment.openings`), L-shaped rooms
-(wall-segment list is already the model), walkthrough camera, marquee select,
-mobile UX. Performance hardening for 100+ items (instancing, on-demand
+GLB/PNG/PDF export, doors/windows (`WallSegment.openings`), free-form polygon
+editing (corner cut-outs cover L/staircase rooms today), walkthrough camera,
+marquee select, mobile UX. Performance hardening for 100+ items (instancing, on-demand
 rendering) is milestone 7; the parametric scene is light enough that current
 Chrome handles typical room sizes comfortably.
 

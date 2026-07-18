@@ -5,6 +5,7 @@
  * the same way (documented approximation).
  */
 import type { PlacedItem, RoomConfig } from '@shared/types';
+import { polygonArea } from './roomPlan';
 import type { PresetResolver } from './stacking';
 
 export interface RoomStats {
@@ -22,7 +23,7 @@ export function roomStats(
   items: readonly PlacedItem[],
   resolvePreset: PresetResolver,
 ): RoomStats {
-  const floorArea = room.width * room.depth;
+  const floorArea = room.floorPlan ? polygonArea(room.floorPlan) : room.width * room.depth;
   let occupied = 0;
   for (const item of items) {
     if (item.supportId) continue;

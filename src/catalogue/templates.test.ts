@@ -28,6 +28,19 @@ describe('room starter templates', () => {
     expect(tv.mountHeight).toBeCloseTo(1.1, 10);
   });
 
+  it('the measured rooms carry non-rectangular floor plans', () => {
+    const bedroom = getTemplates().find((t) => t.id === 'main-bedroom-plan')!;
+    const jash = getTemplates().find((t) => t.id === 'jash-room-plan')!;
+    const bedroomResult = loadTemplate(bedroom);
+    const jashResult = loadTemplate(jash);
+    expect(bedroomResult.ok && jashResult.ok).toBe(true);
+    if (!bedroomResult.ok || !jashResult.ok) return;
+    expect(bedroomResult.project.room.floorPlan).toHaveLength(6); // L-shape
+    expect(jashResult.project.room.floorPlan).toHaveLength(8); // staircase
+    expect(bedroomResult.project.room.walls).toHaveLength(6);
+    expect(jashResult.project.room.walls).toHaveLength(8);
+  });
+
   it('template preset references all exist in the catalogue', () => {
     const known = new Set(FURNITURE_PRESETS.map((p) => p.id));
     for (const template of getTemplates()) {

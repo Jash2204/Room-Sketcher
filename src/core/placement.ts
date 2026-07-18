@@ -3,6 +3,7 @@
  */
 import type { Dims, PlacedItem, RoomConfig, Vec3 } from '@shared/types';
 import { itemAABB, itemFootprint, rectCorners, worldAABB } from './geometry';
+import { polygonContainsQuad } from './roomPlan';
 
 /**
  * Centre-Y so the item's world-space AABB bottom rests on `supportTopY`.
@@ -19,12 +20,30 @@ export function topSurfaceY(item: PlacedItem): number {
 }
 
 /**
- * Clamp a position so the item's yaw footprint stays inside the rectangular room.
- * Returns the adjusted position (y untouched). If the item is larger than the
- * room it is centred on the overflowing axis.
+ * Clamp a position so the item's yaw footprint stays inside the room.
+ * Rectangles clamp per axis; polygon rooms clamp to the bounding rectangle
+ * first, then — if the footprint still pokes into a cut-out — fall back to
+ * `fallback` (typically the last valid position; callers treat "no change"
+ * as blocked). If the item is larger than the room it is centred.
  */
-export function clampToRoom(item: PlacedItem, room: RoomConfig, position?: Vec3): Vec3 {
+export function clampToRoom(
+  item: PlacedItem,
+  room: RoomConfig,
+  position?: Vec3,
+  fallback?: Vec3,
+): Vec3 {
   const pos = position ?? item.position;
+  if (room.floorPlan) {
+    const boxClamped = clampToBounds(item, room, pos);
+    const probe = { ...item, position: boxClamped };
+    const corners = rectCorners(itemFootprint(probe));
+    if (polygonContainsQuad(room.floorPlan, corners, 1e-4)) return boxClamped;
+    return fallback ? { ...fallback } : { ...pos };
+  }
+  return clampToBounds(item, room, pos);
+}
+
+function clampToBounds(item: PlacedItem, room: RoomConfig, pos: Vec3): Vec3 {
   const fp = itemFootprint({ ...item, position: { ...pos } });
   const corners = rectCorners(fp);
   let minX = Infinity,

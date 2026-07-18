@@ -4,7 +4,7 @@
  * click-to-arm placement as the keyboard-accessible fallback.
  */
 import { useMemo, useState } from 'react';
-import type { CustomPreset, FurniturePreset } from '@shared/types';
+import type { CustomPreset, FurniturePreset, RoomCorner, RoomCut } from '@shared/types';
 import { formatLength, metresToUnit, parseLength, unitToMetres } from '@core/index';
 import { useScene } from '@ui/store';
 import { saveCustomPreset, deleteCustomPreset } from '@persistence/local';
@@ -174,6 +174,93 @@ function RoomSection() {
           />
         </label>
       </div>
+      <CutOutEditor />
+    </div>
+  );
+}
+
+const CORNER_LABELS: Record<RoomCorner, string> = {
+  nw: 'Back-left',
+  ne: 'Back-right',
+  sw: 'Front-left',
+  se: 'Front-right',
+};
+
+/**
+ * Non-rectangular rooms: subtract rectangular cut-outs anchored to corners
+ * (a closet, an entry step, an L-notch). Several cuts may share a corner —
+ * they union into staircase shapes.
+ */
+function CutOutEditor() {
+  const room = useScene((s) => s.project.room);
+  const setRoom = useScene((s) => s.setRoom);
+  const units = room.units;
+  const cuts = room.cuts ?? [];
+
+  const display = (m: number) => (units === 'ft-in' ? m : metresToUnit(m, units));
+  const toMetres = (v: number) => (units === 'ft-in' ? v : unitToMetres(v, units));
+  const fmt = (v: number) =>
+    units === 'ft-in' ? formatLength(v, 'ft-in') : v.toFixed(units === 'mm' ? 0 : 1);
+
+  const update = (next: RoomCut[]) => setRoom({ cuts: next });
+
+  const addCut = () => {
+    update([...cuts, { id: crypto.randomUUID(), corner: 'ne', width: 1, depth: 1 }]);
+  };
+
+  const patchCut = (id: string, patch: Partial<RoomCut>) => {
+    update(cuts.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  };
+
+  return (
+    <div className="cutouts">
+      <div className="cutouts-title">
+        Cut-outs <span className="cutouts-hint">(for L-shapes, closets…)</span>
+        <button className="mini" onClick={addCut} title="Subtract a rectangle from a corner">
+          + Add
+        </button>
+      </div>
+      {cuts.map((cut) => (
+        <div key={cut.id} className="cutout-row">
+          <select
+            value={cut.corner}
+            onChange={(e) => patchCut(cut.id, { corner: e.target.value as RoomCorner })}
+            aria-label="Cut-out corner"
+          >
+            {(Object.keys(CORNER_LABELS) as RoomCorner[]).map((c) => (
+              <option key={c} value={c}>
+                {CORNER_LABELS[c]}
+              </option>
+            ))}
+          </select>
+          <NumberField
+            label="W"
+            value={display(cut.width)}
+            suffix={units === 'ft-in' ? '' : units}
+            step={units === 'mm' ? 50 : units === 'cm' ? 5 : 0.1}
+            format={fmt}
+            parse={(t) => parseLength(t, units)}
+            onCommit={(v) => patchCut(cut.id, { width: Math.max(0.1, toMetres(v)) })}
+          />
+          <NumberField
+            label="D"
+            value={display(cut.depth)}
+            suffix={units === 'ft-in' ? '' : units}
+            step={units === 'mm' ? 50 : units === 'cm' ? 5 : 0.1}
+            format={fmt}
+            parse={(t) => parseLength(t, units)}
+            onCommit={(v) => patchCut(cut.id, { depth: Math.max(0.1, toMetres(v)) })}
+          />
+          <button
+            className="mini danger"
+            onClick={() => update(cuts.filter((c) => c.id !== cut.id))}
+            title="Remove cut-out"
+            aria-label="Remove cut-out"
+          >
+            ×
+          </button>
+        </div>
+      ))}
     </div>
   );
 }

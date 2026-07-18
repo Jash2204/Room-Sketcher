@@ -5,7 +5,8 @@
  * overlappable items like rugs.
  */
 import type { PlacedItem, RoomConfig } from '@shared/types';
-import { itemFootprint, itemOBB, obbIntersects, rectInsideRoom } from './geometry';
+import { itemFootprint, itemOBB, obbIntersects, rectCorners, rectInsideRoom } from './geometry';
+import { polygonContainsQuad } from './roomPlan';
 import type { PresetResolver } from './stacking';
 
 function participates(item: PlacedItem, resolvePreset?: PresetResolver): boolean {
@@ -34,9 +35,13 @@ export function collidingItems(
   return result;
 }
 
-/** True when the item's footprint pokes outside the rectangular room. */
+/** True when the item's footprint pokes outside the room (polygon-aware). */
 export function outsideRoom(item: PlacedItem, room: RoomConfig): boolean {
-  return !rectInsideRoom(itemFootprint(item), room.width, room.depth, 1e-4);
+  const footprint = itemFootprint(item);
+  if (room.floorPlan) {
+    return !polygonContainsQuad(room.floorPlan, rectCorners(footprint), 1e-4);
+  }
+  return !rectInsideRoom(footprint, room.width, room.depth, 1e-4);
 }
 
 export interface PlacementValidity {

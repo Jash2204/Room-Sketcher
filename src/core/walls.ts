@@ -55,8 +55,13 @@ export function wallLength(wall: WallSegment): number {
   return Math.hypot(wall.to.x - wall.from.x, wall.to.z - wall.from.z);
 }
 
-/** Unit normal of the wall pointing toward the room interior (assumed to contain the origin). */
+/**
+ * Unit normal of the wall pointing toward the room interior. Polygon-derived
+ * walls carry an explicit `inward` (winding-based); for legacy rectangle
+ * walls the interior is assumed to contain the origin.
+ */
 export function inwardNormal(wall: WallSegment): Vec2 {
+  if (wall.inward) return wall.inward;
   const dx = wall.to.x - wall.from.x;
   const dz = wall.to.z - wall.from.z;
   const len = Math.hypot(dx, dz) || 1;

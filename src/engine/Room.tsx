@@ -3,9 +3,9 @@
  * Wall visibility is a RENDER concern (defect #11): walls between the camera
  * and the room fade out each frame so the interior stays visible.
  */
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, Mesh, MeshStandardMaterial } from 'three';
+import { DoubleSide, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
 import { Grid } from '@react-three/drei';
 import { inwardNormal, wallLength } from '@core/index';
 import { useScene } from '@ui/store';
@@ -15,6 +15,24 @@ export function Room() {
   const clearSelection = useScene((s) => s.clearSelection);
   const commitGhost = useScene((s) => s.commitGhost);
   const ghost = useScene((s) => s.ghost);
+
+  // Polygon rooms: floor from the traced plan. The mesh is rotated by
+  // Rx(-90°) which maps shape (x, y) → world (x, −y·ẑ), so shape.y = −z.
+  const floorGeometry = useMemo(() => {
+    if (!room.floorPlan) return null;
+    const shape = new Shape();
+    room.floorPlan.forEach((p, i) => {
+      if (i === 0) shape.moveTo(p.x, -p.z);
+      else shape.lineTo(p.x, -p.z);
+    });
+    shape.closePath();
+    return new ShapeGeometry(shape);
+  }, [room.floorPlan]);
+
+  // Deterministic disposal when the plan changes or unmounts.
+  useEffect(() => {
+    return () => floorGeometry?.dispose();
+  }, [floorGeometry]);
 
   return (
     <group>
@@ -27,8 +45,9 @@ export function Room() {
           if (ghost) commitGhost();
           else clearSelection();
         }}
+        {...(floorGeometry ? { geometry: floorGeometry } : {})}
       >
-        <planeGeometry args={[room.width, room.depth]} />
+        {floorGeometry ? null : <planeGeometry args={[room.width, room.depth]} />}
         <meshStandardMaterial color={room.floorColor ?? '#2a2a3e'} roughness={0.9} />
       </mesh>
       <Grid

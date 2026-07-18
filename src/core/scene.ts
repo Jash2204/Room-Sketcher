@@ -2,12 +2,21 @@
  * Pure scene operations: each builds a Command (capturing inverses from the
  * current state) that the caller executes through a CommandHistory.
  */
-import type { Dims, FurniturePreset, PlacedItem, Project, RoomConfig, Vec3 } from '@shared/types';
+import type {
+  Dims,
+  FurniturePreset,
+  PlacedItem,
+  Project,
+  RoomConfig,
+  RoomCut,
+  Vec3,
+} from '@shared/types';
 import { SCHEMA_VERSION } from '@shared/schemas';
 import type { Command, ItemPatch } from './commands';
 import { captureBefore } from './commands';
 import { restingY, topSurfaceY } from './placement';
 import { makeRectRoom, snapToWallPlacement } from './walls';
+import { buildRoomConfig } from './roomPlan';
 import { clampDims, clampRoomDimension } from './validation';
 
 export type IdGenerator = () => string;
@@ -120,24 +129,24 @@ export function makeDuplicateCommand(
 }
 
 /**
- * Room resize: rebuilds walls (stable ids), re-flushes wall-mounted items to
- * their wall, and keeps every remaining item inside history as one command.
+ * Room resize / reshape: rebuilds walls and floor polygon (stable ids where
+ * possible), re-flushes wall-mounted items to their wall, and keeps every
+ * remaining item inside history as one command.
  */
 export function makeRoomCommand(
   label: string,
   project: Project,
-  next: { width?: number; depth?: number; height?: number },
+  next: { width?: number; depth?: number; height?: number; cuts?: RoomCut[] },
 ): Command {
   const width = clampRoomDimension(next.width ?? project.room.width, project.room.width);
   const depth = clampRoomDimension(next.depth ?? project.room.depth, project.room.depth);
   const height = clampRoomDimension(next.height ?? project.room.height, project.room.height);
-  const after: RoomConfig = {
-    ...project.room,
-    width,
-    depth,
-    height,
-    walls: makeRectRoom(width, depth, height, project.room.units).walls,
-  };
+  const cuts = next.cuts ?? project.room.cuts ?? [];
+  const rebuilt = buildRoomConfig(width, depth, height, project.room.units, cuts, {
+    ...(project.room.floorColor !== undefined ? { floorColor: project.room.floorColor } : {}),
+    ...(project.room.wallColor !== undefined ? { wallColor: project.room.wallColor } : {}),
+  });
+  const after: RoomConfig = rebuilt;
   const ops: Command['ops'] = [{ kind: 'room', before: project.room, after }];
   const patches: ItemPatch[] = [];
   for (const item of project.items) {

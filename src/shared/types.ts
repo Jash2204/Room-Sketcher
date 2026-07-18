@@ -94,17 +94,47 @@ export interface WallSegment {
   to: Vec2;
   height: number;
   thickness?: number;
+  /** Unit normal pointing into the room (set for polygon-derived walls). */
+  inward?: Vec2;
   /** Seam for doors/windows (later milestone). */
   openings?: unknown[];
 }
 
+/** Which corner of the bounding rectangle a cut-out is anchored to. */
+export type RoomCorner = 'nw' | 'ne' | 'sw' | 'se';
+
+/**
+ * Rectangular cut-out anchored to a corner of the room's bounding rectangle
+ * ("subtract the closet"). Several cuts may share a corner — overlapping cuts
+ * union into staircase shapes.
+ */
+export interface RoomCut {
+  id: string;
+  corner: RoomCorner;
+  /** Metres along X. */
+  width: number;
+  /** Metres along Z. */
+  depth: number;
+}
+
 export interface RoomConfig {
-  /** Rectangular convenience dimensions, metres. */
+  /** Bounding-rectangle dimensions, metres. */
   width: number;
   depth: number;
   height: number;
-  /** Derived from the rectangle for now; authoritative for L-shapes later. */
+  /** One segment per floor-plan edge; four for plain rectangles. */
   walls: WallSegment[];
+  /**
+   * Corner cut-outs (editable source of truth for non-rectangular rooms).
+   * Absent/empty = plain rectangle.
+   */
+  cuts?: RoomCut[];
+  /**
+   * Floor polygon in room space (metres, origin = centre of the bounding
+   * rectangle), counter-clockwise seen from above. Derived from width/depth
+   * and cuts; absent for plain rectangles.
+   */
+  floorPlan?: Vec2[];
   /** Display unit only — storage is always metres. */
   units: DisplayUnit;
   floorColor?: string;

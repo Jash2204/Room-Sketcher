@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { Project } from './types';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** Hard sanity bounds (metres). Storage is always metres. */
 export const LIMITS = {
@@ -96,7 +96,17 @@ export const wallSegmentSchema = z.object({
   to: vec2Schema,
   height: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
   thickness: z.number().min(0).max(2).optional(),
+  inward: vec2Schema.optional(),
   openings: z.array(z.unknown()).optional(),
+});
+
+export const roomCornerSchema = z.enum(['nw', 'ne', 'sw', 'se']);
+
+export const roomCutSchema = z.object({
+  id: z.string().min(1),
+  corner: roomCornerSchema,
+  width: z.number().min(0.1).max(LIMITS.maxRoom),
+  depth: z.number().min(0.1).max(LIMITS.maxRoom),
 });
 
 export const roomConfigSchema = z.object({
@@ -104,6 +114,8 @@ export const roomConfigSchema = z.object({
   depth: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
   height: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
   walls: z.array(wallSegmentSchema),
+  cuts: z.array(roomCutSchema).max(8).optional(),
+  floorPlan: z.array(vec2Schema).min(4).optional(),
   units: displayUnitSchema,
   floorColor: z
     .string()

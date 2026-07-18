@@ -37,8 +37,14 @@ export function edgeSnap(
   const box = itemAABB(item);
   const edgesX = [box.min.x, (box.min.x + box.max.x) / 2, box.max.x];
   const edgesZ = [box.min.z, (box.min.z + box.max.z) / 2, box.max.z];
-  const candX: number[] = [-room.width / 2, 0, room.width / 2];
-  const candZ: number[] = [-room.depth / 2, 0, room.depth / 2];
+  // Wall endpoints as snap candidates — covers rectangles AND polygon rooms
+  // (notch edges become snap lines too).
+  const candX: number[] = [0];
+  const candZ: number[] = [0];
+  for (const wall of room.walls) {
+    candX.push(wall.from.x, wall.to.x);
+    candZ.push(wall.from.z, wall.to.z);
+  }
   for (const other of others) {
     if (other.instanceId === item.instanceId) continue;
     const ob = itemAABB(other);
