@@ -243,10 +243,16 @@ export const useScene = create<SceneStore>()((set, get) => ({
     if (placement.mountWallId) item.mountWallId = placement.mountWallId;
     if (placement.supportId) item.supportId = placement.supportId;
     if (state.options.collisionMode === 'block') {
-      const validity = validatePlacement(item, state.project.items, state.project.room, {
-        checkCollisions: true,
-        checkRoom: state.options.keepInRoom,
-      });
+      const validity = validatePlacement(
+        item,
+        state.project.items,
+        state.project.room,
+        {
+          checkCollisions: true,
+          checkRoom: state.options.keepInRoom,
+        },
+        state.resolvePreset,
+      );
       if (!validity.valid) {
         state.toast('warn', 'Cannot place here — placement is blocked by a collision.');
         return;
@@ -402,10 +408,16 @@ export const useScene = create<SceneStore>()((set, get) => ({
       const anyInvalid = moved.some(({ id }) => {
         const item = state.project.items.find((i) => i.instanceId === id);
         if (!item) return false;
-        return !validatePlacement(item, state.project.items, state.project.room, {
-          checkCollisions: true,
-          checkRoom: state.options.keepInRoom,
-        }).valid;
+        return !validatePlacement(
+          item,
+          state.project.items,
+          state.project.room,
+          {
+            checkCollisions: true,
+            checkRoom: state.options.keepInRoom,
+          },
+          state.resolvePreset,
+        ).valid;
       });
       if (anyInvalid) {
         set({ project: base, gestureBase: null });

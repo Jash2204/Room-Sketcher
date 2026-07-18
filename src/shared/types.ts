@@ -54,6 +54,8 @@ export interface FurniturePreset {
   clearanceSource?: string;
   /** Other items may rest on this item's top surface. */
   canSupport?: boolean;
+  /** Participates in collision detection (default true; rugs set false). */
+  collides?: boolean;
   /** Asset key for a GLTF model; fallback is the parametric box proxy. */
   modelRef?: string;
   thumbnail?: string;

@@ -60,10 +60,16 @@ export function computeGhost(
     const probe = makeProbe(preset, placement.position, placement.yaw);
     probe.mountWallId = wall.id;
     probe.mountHeight = mountHeight;
-    const validity = validatePlacement(probe, project.items, project.room, {
-      checkCollisions: options.collisionMode !== 'off',
-      checkRoom: false, // flush to a wall by construction
-    });
+    const validity = validatePlacement(
+      probe,
+      project.items,
+      project.room,
+      {
+        checkCollisions: options.collisionMode !== 'off',
+        checkRoom: false, // flush to a wall by construction
+      },
+      resolvePreset,
+    );
     return {
       presetId: preset.id,
       position: placement.position,
@@ -88,10 +94,16 @@ export function computeGhost(
   }
   if (support) probe.supportId = support.instanceId;
 
-  const validity = validatePlacement(probe, project.items, project.room, {
-    checkCollisions: options.collisionMode !== 'off',
-    checkRoom: options.keepInRoom,
-  });
+  const validity = validatePlacement(
+    probe,
+    project.items,
+    project.room,
+    {
+      checkCollisions: options.collisionMode !== 'off',
+      checkRoom: options.keepInRoom,
+    },
+    resolvePreset,
+  );
 
   const ghost: GhostState = {
     presetId: preset.id,

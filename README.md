@@ -59,6 +59,14 @@ Implemented and tested:
 - Room setup (W/D/H), four-wall data model with stable ids, floor/wall colours
 - Renderer-side wall fading (walls between camera and room fade out)
 - Data-driven catalogue (25 presets), search, custom user presets
+- **Procedural parametric furniture models** (`src/engine/models.tsx`): sofas
+  with cushions/armrests, beds with headboards and pillows, tables and chairs
+  with legs, wardrobes with doors and handles, bookshelves with books, glowing
+  lamp shades, plants, TVs — composed from primitives, no external assets.
+  Detail sizes derive from real-world metres, so resizing keeps proportions.
+  Unknown/custom presets fall back to the plain box proxy
+- Rugs and similar flat items opt out of collision (`collides: false` on the
+  preset) so furniture can legitimately overlap them
 - Drag-to-place with red/green ghost preview + click-to-arm + keyboard placement
 - Selection (click, shift multi-select), move/rotate/scale gizmos (T/R/S)
 - Dims-as-truth scaling (visual size and stored size cannot disagree)
@@ -87,7 +95,7 @@ Deferred (seams exist): cloud backend + auth (milestone 6), GLTF assets,
 GLB/PNG/PDF export, doors/windows (`WallSegment.openings`), L-shaped rooms
 (wall-segment list is already the model), walkthrough camera, marquee select,
 mobile UX. Performance hardening for 100+ items (instancing, on-demand
-rendering) is milestone 7; the box-proxy scene is light enough that current
+rendering) is milestone 7; the parametric scene is light enough that current
 Chrome handles typical room sizes comfortably.
 
 ## Testing
@@ -101,6 +109,10 @@ Chrome handles typical room sizes comfortably.
   block-mode gesture revert; grouping; room resize re-flushing wall items
 - `src/catalogue/templates.test.ts` — every template imports cleanly through
   the validated path
+- `scripts/visual-check.mjs` / `scripts/closeup-check.mjs` — headless-Chrome
+  smoke tests (via `puppeteer-core` + your installed Chrome; override the
+  binary with the `CHROME` env var): load the furnished template, screenshot
+  the 3D and 2D views, click-select the sofa, and frame it
 
 ## Version pins (verified compatible at install time)
 

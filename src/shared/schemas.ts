@@ -59,6 +59,7 @@ export const furniturePresetSchema = z.object({
   clearances: clearancesSchema.optional(),
   clearanceSource: z.string().optional(),
   canSupport: z.boolean().optional(),
+  collides: z.boolean().optional(),
   modelRef: z.string().optional(),
   thumbnail: z.string().optional(),
   color: z

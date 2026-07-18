@@ -212,6 +212,7 @@ export const FURNITURE_PRESETS: FurniturePreset[] = [
     mount: 'floor',
     defaultDims: { w: 2.0, d: 1.4, h: 0.02 },
     canSupport: true,
+    collides: false, // furniture legitimately overlaps a rug
     color: '#7a3b3b',
     tags: ['carpet'],
   },

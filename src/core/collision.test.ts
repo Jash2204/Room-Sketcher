@@ -29,6 +29,28 @@ describe('collision detection', () => {
     expect(collidingItems(desk, [desk, lamp])).toEqual([]);
   });
 
+  it('presets with collides:false (rugs) never collide in either direction', () => {
+    const rugPreset = makePreset({ id: 'rug', collides: false, canSupport: true });
+    const sofaPreset = makePreset({ id: 'sofa' });
+    const resolve = (id: string) =>
+      id === 'rug' ? rugPreset : id === 'sofa' ? sofaPreset : undefined;
+    const rug = makeItem({
+      presetId: 'rug',
+      dims: { w: 2, d: 1.4, h: 0.02 },
+      position: { x: 0, y: 0.01, z: 0 },
+    });
+    const sofa = makeItem({
+      presetId: 'sofa',
+      dims: { w: 2.2, d: 0.9, h: 0.85 },
+      position: { x: 0, y: 0.425, z: 0.5 },
+    });
+    // Overlapping boxes — but the rug opts out of collision.
+    expect(collidingItems(sofa, [rug, sofa], undefined, resolve)).toEqual([]);
+    expect(collidingItems(rug, [rug, sofa], undefined, resolve)).toEqual([]);
+    // Without a resolver the raw geometry still reports the overlap.
+    expect(collidingItems(sofa, [rug, sofa]).length).toBe(1);
+  });
+
   it('items at different heights do not collide (3D, not footprint)', () => {
     const sideboard = makeItem({
       dims: { w: 1.8, d: 0.4, h: 0.5 },

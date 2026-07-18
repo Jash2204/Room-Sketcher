@@ -20,19 +20,20 @@ export function SceneCanvas() {
   const items = useScene((s) => s.project.items);
   const collisionMode = useScene((s) => s.options.collisionMode);
   const clearSelection = useScene((s) => s.clearSelection);
+  const resolvePreset = useScene((s) => s.resolvePreset);
 
   const collidingIds = useMemo(() => {
     const set = new Set<string>();
     if (collisionMode === 'off') return set;
     for (let i = 0; i < items.length; i++) {
-      const hits = collidingItems(items[i]!, items);
+      const hits = collidingItems(items[i]!, items, undefined, resolvePreset);
       if (hits.length > 0) {
         set.add(items[i]!.instanceId);
         for (const h of hits) set.add(h.instanceId);
       }
     }
     return set;
-  }, [items, collisionMode]);
+  }, [items, collisionMode, resolvePreset]);
 
   return (
     <Canvas
@@ -42,12 +43,16 @@ export function SceneCanvas() {
       onPointerMissed={() => clearSelection()}
     >
       <CameraRig />
-      <ambientLight intensity={0.55} />
+      {/* Sky/ground hemisphere + key + cool fill — flatters the parametric models. */}
+      <hemisphereLight args={['#cfe5ff', '#4a4335', 0.7]} />
+      <ambientLight intensity={0.35} />
       <directionalLight
         position={[6, 9, 5]}
-        intensity={1.1}
+        intensity={1.45}
+        color="#fff4e0"
         castShadow
         shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0002}
         shadow-camera-near={0.5}
         shadow-camera-far={40}
         shadow-camera-left={-12}
@@ -55,7 +60,7 @@ export function SceneCanvas() {
         shadow-camera-top={12}
         shadow-camera-bottom={-12}
       />
-      <directionalLight position={[-5, 4, -5]} intensity={0.25} color="#7ecaff" />
+      <directionalLight position={[-5, 4, -5]} intensity={0.3} color="#7ecaff" />
       <Room />
       {items.map((item) => (
         <FurnitureItem
