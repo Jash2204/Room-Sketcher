@@ -16,6 +16,7 @@ export function Toolbar() {
   const selection = useScene((s) => s.selection);
   const gizmoMode = useScene((s) => s.gizmoMode);
   const viewMode = useScene((s) => s.viewMode);
+  const editorMode = useScene((s) => s.editorMode);
   const canUndo = useScene((s) => s.canUndo);
   const canRedo = useScene((s) => s.canRedo);
   const options = useScene((s) => s.options);
@@ -94,42 +95,61 @@ export function Toolbar() {
       </button>
       <div className="tb-sep" />
       <button
-        className={gizmoMode === 'translate' ? 'active' : ''}
-        onClick={() => s().setGizmoMode('translate')}
-        title="Move (T)"
+        className={editorMode === 'furnish' ? 'active' : ''}
+        onClick={() => s().setEditorMode('furnish')}
+        title="Furnish: place and edit furniture"
       >
-        ↔ Move
+        🛋 Furnish
       </button>
       <button
-        className={gizmoMode === 'rotate' ? 'active' : ''}
-        onClick={() => s().setGizmoMode('rotate')}
-        title="Rotate (R)"
+        className={editorMode === 'walls' ? 'active' : ''}
+        onClick={() => s().setEditorMode('walls')}
+        title="Walls: select walls, resize, add/remove"
       >
-        ↺ Rotate
+        🧱 Walls
       </button>
-      <button
-        className={gizmoMode === 'scale' ? 'active' : ''}
-        onClick={() => s().setGizmoMode('scale')}
-        title="Scale (S)"
-      >
-        ⤢ Scale
-      </button>
-      <div className="tb-sep" />
-      <button
-        disabled={selection.length === 0}
-        onClick={() => s().duplicateSelection()}
-        title="Duplicate (D)"
-      >
-        ⧉
-      </button>
-      <button
-        disabled={selection.length === 0}
-        onClick={() => s().removeSelection()}
-        title="Delete (Del)"
-        className="danger"
-      >
-        🗑
-      </button>
+      {editorMode === 'furnish' ? (
+        <>
+          <div className="tb-sep" />
+          <button
+            className={gizmoMode === 'translate' ? 'active' : ''}
+            onClick={() => s().setGizmoMode('translate')}
+            title="Move (T)"
+          >
+            ↔ Move
+          </button>
+          <button
+            className={gizmoMode === 'rotate' ? 'active' : ''}
+            onClick={() => s().setGizmoMode('rotate')}
+            title="Rotate (R)"
+          >
+            ↺ Rotate
+          </button>
+          <button
+            className={gizmoMode === 'scale' ? 'active' : ''}
+            onClick={() => s().setGizmoMode('scale')}
+            title="Scale (S)"
+          >
+            ⤢ Scale
+          </button>
+          <div className="tb-sep" />
+          <button
+            disabled={selection.length === 0}
+            onClick={() => s().duplicateSelection()}
+            title="Duplicate (D)"
+          >
+            ⧉
+          </button>
+          <button
+            disabled={selection.length === 0}
+            onClick={() => s().removeSelection()}
+            title="Delete (Del)"
+            className="danger"
+          >
+            🗑
+          </button>
+        </>
+      ) : null}
       <div className="tb-sep" />
       <button
         className={viewMode === '3d' ? 'active' : ''}
@@ -150,6 +170,9 @@ export function Toolbar() {
       </button>
       <button onClick={() => cameraBus.setPreset?.('front')} title="Front camera">
         Front
+      </button>
+      <button onClick={() => cameraBus.recenter?.()} title="Recentre view (Home)">
+        ⌂ Recenter
       </button>
       <button onClick={frameCurrentSelection} title="Frame selection (F)">
         ⌖

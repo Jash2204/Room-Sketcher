@@ -14,6 +14,7 @@ import { TransformGizmo } from './TransformGizmo';
 import { GhostPreview } from './GhostPreview';
 import { ClearanceOverlays, Measurements, FootprintOutline } from './Overlays';
 import { CameraRig } from './CameraRig';
+import { WallEditor } from './WallEditor';
 import { computeGhost } from './ghost';
 
 export function SceneCanvas() {
@@ -21,6 +22,7 @@ export function SceneCanvas() {
   const collisionMode = useScene((s) => s.options.collisionMode);
   const clearSelection = useScene((s) => s.clearSelection);
   const resolvePreset = useScene((s) => s.resolvePreset);
+  const wallsMode = useScene((s) => s.editorMode === 'walls');
 
   const collidingIds = useMemo(() => {
     const set = new Set<string>();
@@ -40,7 +42,7 @@ export function SceneCanvas() {
       shadows
       dpr={[1, 2]}
       style={{ background: '#151b2e' }}
-      onPointerMissed={() => clearSelection()}
+      onPointerMissed={() => (wallsMode ? useScene.getState().selectWall(null) : clearSelection())}
     >
       <CameraRig />
       {/* Sky/ground hemisphere + key + cool fill — flatters the parametric models. */}
@@ -67,14 +69,21 @@ export function SceneCanvas() {
           key={item.instanceId}
           item={item}
           colliding={collidingIds.has(item.instanceId)}
+          interactive={!wallsMode}
         />
       ))}
-      <TransformGizmo />
-      <GhostTracker />
-      <GhostPreview />
-      <ClearanceOverlays />
-      <Measurements />
-      <FootprintOutline />
+      {wallsMode ? (
+        <WallEditor />
+      ) : (
+        <>
+          <TransformGizmo />
+          <GhostTracker />
+          <GhostPreview />
+          <ClearanceOverlays />
+          <Measurements />
+          <FootprintOutline />
+        </>
+      )}
       <GizmoHelper alignment="bottom-right" margin={[70, 70]}>
         <GizmoViewport axisColors={['#e94560', '#4ade80', '#7ecaff']} labelColor="white" />
       </GizmoHelper>

@@ -3,6 +3,7 @@
  */
 import { useEffect } from 'react';
 import { useScene } from '@ui/store';
+import { cameraBus } from '@engine/registry';
 
 export function useShortcuts(frameSelection: () => void) {
   useEffect(() => {
@@ -16,6 +17,30 @@ export function useShortcuts(frameSelection: () => void) {
       }
       const s = useScene.getState();
       const ctrl = e.ctrlKey || e.metaKey;
+
+      // ── camera panning (arrow keys) + recentre (Home) ──
+      switch (e.key) {
+        case 'ArrowUp':
+          e.preventDefault();
+          cameraBus.pan?.(1, 0);
+          return;
+        case 'ArrowDown':
+          e.preventDefault();
+          cameraBus.pan?.(-1, 0);
+          return;
+        case 'ArrowLeft':
+          e.preventDefault();
+          cameraBus.pan?.(0, -1);
+          return;
+        case 'ArrowRight':
+          e.preventDefault();
+          cameraBus.pan?.(0, 1);
+          return;
+        case 'Home':
+          e.preventDefault();
+          cameraBus.recenter?.();
+          return;
+      }
 
       if (ctrl && e.key.toLowerCase() === 'z') {
         e.preventDefault();

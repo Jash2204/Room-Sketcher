@@ -14,7 +14,15 @@ import { useScene } from '@ui/store';
 import { objectRegistry } from './registry';
 import { FurnitureModel, ShadingContext, type PartShading } from './models';
 
-export function FurnitureItem({ item, colliding }: { item: PlacedItem; colliding: boolean }) {
+export function FurnitureItem({
+  item,
+  colliding,
+  interactive = true,
+}: {
+  item: PlacedItem;
+  colliding: boolean;
+  interactive?: boolean;
+}) {
   const preset = useScene((s) => s.resolvePreset(item.presetId));
   const selected = useScene((s) => s.selection.includes(item.instanceId));
   const select = useScene((s) => s.select);
@@ -29,10 +37,12 @@ export function FurnitureItem({ item, colliding }: { item: PlacedItem; colliding
     };
   }, [instanceId]);
 
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-    select([instanceId], e.shiftKey);
-  };
+  const onClick = interactive
+    ? (e: ThreeEvent<MouseEvent>) => {
+        e.stopPropagation();
+        select([instanceId], e.shiftKey);
+      }
+    : undefined;
 
   const shading: PartShading = useMemo(() => {
     const override = colliding || selected;

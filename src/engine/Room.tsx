@@ -42,7 +42,8 @@ export function Room() {
         receiveShadow
         onClick={(e) => {
           e.stopPropagation();
-          if (ghost) commitGhost();
+          if (useScene.getState().editorMode === 'walls') useScene.getState().selectWall(null);
+          else if (ghost) commitGhost();
           else clearSelection();
         }}
         {...(floorGeometry ? { geometry: floorGeometry } : {})}

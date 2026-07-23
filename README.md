@@ -12,7 +12,7 @@ framework-agnostic core engine.
 
 ```bash
 npm install
-npm run dev        # → http://localhost:5173
+npm run dev        # → http://localhost:5173  (Windows: double-click start.bat)
 npm test           # 106 unit + integration tests (Vitest)
 npm run lint       # ESLint (includes the /core purity rule)
 npm run typecheck  # TypeScript strict
@@ -62,6 +62,15 @@ Implemented and tested:
   steps). The floor polygon is traced in `/core` (`roomPlan.ts`); containment,
   collision, clearance, stats, wall mounting, and edge snapping are all
   polygon-aware. Schema v2 with automatic migration of older saves
+- **Wall editor mode** (🧱 Walls): select any wall in the viewport or the wall
+  list, then move it (grow/shrink or type an exact position), add a rectangular
+  jog (alcove out / recess in — 4 walls), or remove a jog. All edits run through
+  `/core` (`wallEdit.ts`) with rectilinear-polygon validation (no
+  self-intersection, minimum edge/area), each as one undoable command;
+  wall-mounted items re-flush to their nearest wall after a reshape
+- **Bounded camera panning**: arrow keys pan the view in the ground plane
+  (clamped to the room + a margin so you can't fly away), Home / ⌂ Recenter
+  returns to centre
 - Renderer-side wall fading (walls between camera and room fade out)
 - Data-driven catalogue (25 presets), search, custom user presets
 - **Procedural parametric furniture models** (`src/engine/models.tsx`): sofas

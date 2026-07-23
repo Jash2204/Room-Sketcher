@@ -3,7 +3,7 @@
  * state level (no browser/GPU needed thanks to the /core boundary).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { deserializeProject, serializeProject } from '@core/index';
+import { allWalls, deserializeProject, roomPolygon, serializeProject } from '@core/index';
 import { FURNITURE_PRESETS } from '@catalogue/presets';
 import { __resetHistoryForTests, useScene } from './store';
 
@@ -126,6 +126,61 @@ describe('grouping and duplication', () => {
     expect(cloneGroup).toBeDefined();
     expect(cloneGroup).not.toBe(groupId);
     expect(state().project.items[3]!.groupId).toBe(cloneGroup);
+  });
+});
+
+describe('wall editor', () => {
+  it('moves a wall, growing the room, and is undoable', () => {
+    const before = state().project.room;
+    expect(before.width).toBe(5);
+    const poly = roomPolygon(before);
+    const east = allWalls(poly).find((w) => w.orientation === 'v' && w.position > 0)!;
+    state().selectWall(east.index);
+    state().nudgeWall(east.index, 1); // push east wall out 1 m
+    expect(state().project.room.width).toBeCloseTo(6, 6);
+    state().undo();
+    expect(state().project.room.width).toBeCloseTo(5, 6);
+    state().redo();
+    expect(state().project.room.width).toBeCloseTo(6, 6);
+  });
+
+  it('adds a jog (4 walls) then removes it', () => {
+    const poly = roomPolygon(state().project.room);
+    const north = allWalls(poly).find((w) => w.orientation === 'h' && w.position < 0)!;
+    state().addWallNiche(north.index, 'out');
+    expect(state().project.room.floorPlan).toHaveLength(8);
+    expect(state().project.room.walls).toHaveLength(8);
+
+    // Find a wall of the new jog and remove it.
+    const poly2 = roomPolygon(state().project.room);
+    const face = allWalls(poly2).find((w) => w.orientation === 'h' && w.position < -2)!;
+    state().removeWallNiche(face.index);
+    expect(state().project.room.floorPlan).toBeUndefined(); // back to a rectangle
+  });
+
+  it('re-flushes a wall-mounted item onto its nearest wall after reshape, and survives save/reload', () => {
+    // Place a wall TV on the north wall, then grow the room via that wall.
+    state().placePreset('tv-wall', {
+      position: { x: 0, y: 1.35, z: -1.96 },
+      yaw: 0,
+      mountWallId: 'wall-n',
+    });
+    const tvId = state().project.items[0]!.instanceId;
+    const poly = roomPolygon(state().project.room);
+    const north = allWalls(poly).find((w) => w.orientation === 'h' && w.position < 0)!;
+    // Grow: north wall coordinate more negative (rectangle re-centres, depth ↑).
+    state().nudgeWall(north.index, -0.5);
+    expect(state().project.room.depth).toBeCloseTo(4.5, 6);
+    const tv = state().project.items.find((i) => i.instanceId === tvId)!;
+    expect(tv.mountWallId).toBeDefined();
+    // TV re-flushed to the north wall's new position (z = -2.25 + half depth).
+    expect(tv.position.z).toBeLessThan(-2.1);
+
+    const json = serializeProject(state().project);
+    const result = deserializeProject(json, new Set(FURNITURE_PRESETS.map((p) => p.id)));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project).toEqual(state().project);
   });
 });
 

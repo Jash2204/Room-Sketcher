@@ -194,8 +194,28 @@ const CORNER_LABELS: Record<RoomCorner, string> = {
 function CutOutEditor() {
   const room = useScene((s) => s.project.room);
   const setRoom = useScene((s) => s.setRoom);
+  const setEditorMode = useScene((s) => s.setEditorMode);
   const units = room.units;
   const cuts = room.cuts ?? [];
+
+  // A room shaped in the Wall editor has an authoritative floorPlan but no
+  // cuts. Editing cuts here would rebuild from the bounding rectangle and
+  // silently discard that custom shape — so point the user to the Wall editor.
+  const isCustomShape = room.floorPlan !== undefined && (room.cuts?.length ?? 0) === 0;
+  if (isCustomShape) {
+    return (
+      <div className="cutouts">
+        <div className="cutouts-title">Cut-outs</div>
+        <div className="wall-hint">
+          This room was shaped in the Wall editor. Use{' '}
+          <button className="link-inline" onClick={() => setEditorMode('walls')}>
+            🧱 Walls
+          </button>{' '}
+          to change it.
+        </div>
+      </div>
+    );
+  }
 
   const display = (m: number) => (units === 'ft-in' ? m : metresToUnit(m, units));
   const toMetres = (v: number) => (units === 'ft-in' ? v : unitToMetres(v, units));

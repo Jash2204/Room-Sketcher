@@ -353,6 +353,74 @@ body {
   gap: 6px;
 }
 
+.wall-hint {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.wall-hint kbd,
+.wall-readout kbd {
+  background: var(--border);
+  color: var(--blue);
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-family: ui-monospace, monospace;
+}
+
+.wall-readout {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.link-inline {
+  background: none;
+  border: none;
+  color: var(--blue);
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.wall-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.wall-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #1a2340;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.wall-row:hover {
+  background: var(--border);
+}
+
+.wall-row.active {
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.wall-len {
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
 .cutouts {
   margin-top: 8px;
   border-top: 1px solid #0f346055;

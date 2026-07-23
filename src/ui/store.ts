@@ -12,6 +12,7 @@ import type {
   PlacedItem,
   Project,
   RoomCut,
+  Vec2,
   Vec3,
 } from '@shared/types';
 import {
@@ -26,6 +27,13 @@ import {
   makeGroupCommand,
   makeUngroupCommand,
   makeLockCommand,
+  makeReshapeCommand,
+  roomPolygon,
+  setWallPosition,
+  moveWall,
+  addNiche,
+  removeNiche,
+  wallInfo,
   createProject,
   instantiatePreset,
   expandSelection,
@@ -45,6 +53,8 @@ import { FURNITURE_PRESETS } from '@catalogue/presets';
 export type GizmoMode = 'translate' | 'rotate' | 'scale';
 export type ViewMode = '3d' | '2d';
 export type CollisionMode = 'off' | 'warn' | 'block';
+/** Furnish = place/edit items; Walls = select walls and reshape the room. */
+export type EditorMode = 'furnish' | 'walls';
 
 export interface SceneOptions {
   gridSnap: number; // metres, 0 = off
@@ -90,6 +100,9 @@ interface SceneStore {
   selection: string[];
   gizmoMode: GizmoMode;
   viewMode: ViewMode;
+  editorMode: EditorMode;
+  /** Index of the selected wall in the room polygon (walls mode). */
+  selectedWall: number | null;
   options: SceneOptions;
   ghost: GhostState | null;
   /** Non-null while a continuous gesture is running. */
@@ -104,8 +117,16 @@ interface SceneStore {
 
   setGizmoMode: (mode: GizmoMode) => void;
   setViewMode: (mode: ViewMode) => void;
+  setEditorMode: (mode: EditorMode) => void;
   setOptions: (partial: Partial<SceneOptions>) => void;
   setCustomPresets: (presets: CustomPreset[]) => void;
+
+  // ── wall editor ──
+  selectWall: (index: number | null) => void;
+  setWallPositionValue: (index: number, position: number) => void;
+  nudgeWall: (index: number, delta: number) => void;
+  addWallNiche: (index: number, direction: 'in' | 'out') => void;
+  removeWallNiche: (index: number) => void;
 
   select: (ids: string[], additive?: boolean) => void;
   clearSelection: () => void;
@@ -163,6 +184,8 @@ export const useScene = create<SceneStore>()((set, get) => ({
   selection: [],
   gizmoMode: 'translate',
   viewMode: '3d',
+  editorMode: 'furnish',
+  selectedWall: null,
   options: {
     gridSnap: 0.05,
     angleSnapDeg: 15,
@@ -187,8 +210,64 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   setGizmoMode: (gizmoMode) => set({ gizmoMode }),
   setViewMode: (viewMode) => set({ viewMode }),
+  setEditorMode: (editorMode) =>
+    set(() => {
+      // Leaving walls mode drops the wall selection; entering it clears any
+      // furniture selection so the two selection models don't collide.
+      if (editorMode === 'walls') return { editorMode, selection: [], ghost: null };
+      return { editorMode, selectedWall: null };
+    }),
   setOptions: (partial) => set((s) => ({ options: { ...s.options, ...partial } })),
   setCustomPresets: (customPresets) => set({ customPresets }),
+
+  selectWall: (index) => set({ selectedWall: index }),
+
+  setWallPositionValue: (index, position) => {
+    const state = get();
+    const poly = roomPolygon(state.project.room);
+    const next = setWallPosition(poly, index, position);
+    if (!next) {
+      state.toast('warn', 'That wall position would break the room.');
+      return;
+    }
+    reshape(state, next, 'move wall');
+  },
+
+  nudgeWall: (index, delta) => {
+    const state = get();
+    const poly = roomPolygon(state.project.room);
+    const next = moveWall(poly, index, delta);
+    if (!next) {
+      state.toast('warn', 'That wall move would break the room.');
+      return;
+    }
+    reshape(state, next, 'move wall');
+  },
+
+  addWallNiche: (index, direction) => {
+    const state = get();
+    const poly = roomPolygon(state.project.room);
+    const next = addNiche(poly, index, { direction });
+    if (!next) {
+      state.toast('warn', 'Not enough room on that wall to add a jog.');
+      return;
+    }
+    reshape(state, next, 'add walls');
+    set({ selectedWall: null });
+    state.toast('info', 'Added a jog — select its walls to size it.');
+  },
+
+  removeWallNiche: (index) => {
+    const state = get();
+    const poly = roomPolygon(state.project.room);
+    const next = removeNiche(poly, index);
+    if (!next) {
+      state.toast('warn', 'That wall is not part of a removable jog.');
+      return;
+    }
+    reshape(state, next, 'remove walls');
+    set({ selectedWall: null });
+  },
 
   select: (ids, additive = false) =>
     set((s) => {
@@ -526,6 +605,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
     set({
       project,
       selection: [],
+      selectedWall: null,
       ghost: null,
       gestureBase: null,
       canUndo: false,
@@ -538,6 +618,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
     set({
       project: createProject(name),
       selection: [],
+      selectedWall: null,
       ghost: null,
       gestureBase: null,
       canUndo: false,
@@ -568,6 +649,38 @@ function positionCommand(
 ): Command | null {
   if (updates.length === 0) return null;
   return makeUpdateCommand(label, project, updates);
+}
+
+/**
+ * Apply a reshaped room polygon and keep the wall selection pointed at the
+ * "same" wall — wall indices shift when walls are added/removed/merged, so we
+ * re-find the wall whose midpoint is closest to the previously selected one.
+ */
+function reshape(state: SceneStore, polygon: Vec2[], label: string): void {
+  const prevWall =
+    state.selectedWall !== null
+      ? wallInfo(roomPolygon(state.project.room), state.selectedWall)
+      : null;
+  const cmd = makeReshapeCommand(label, state.project, polygon);
+  if (!cmd) {
+    state.toast('warn', 'That change would break the room.');
+    return;
+  }
+  state.exec(cmd);
+  if (!prevWall) return;
+  const newPoly = roomPolygon(useScene.getState().project.room);
+  let best = 0;
+  let bestD = Infinity;
+  for (let i = 0; i < newPoly.length; i++) {
+    const info = wallInfo(newPoly, i);
+    if (!info) continue;
+    const d = Math.hypot(info.mid.x - prevWall.mid.x, info.mid.z - prevWall.mid.z);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  useScene.setState({ selectedWall: best });
 }
 
 /** Shallow diff of gesture-relevant keys between two project snapshots. */

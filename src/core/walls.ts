@@ -106,10 +106,15 @@ export function nearestWall(walls: WallSegment[], p: Vec2): WallSegment | undefi
   return best;
 }
 
+/** Collapse negative zero to +0 so serialise → reload stays byte-identical. */
+function nz(v: number): number {
+  return v === 0 ? 0 : v;
+}
+
 /** Yaw so the item's front (local +Z) faces along the wall's inward normal. */
 export function wallYaw(wall: WallSegment): number {
   const n = inwardNormal(wall);
-  return Math.atan2(n.x, n.z);
+  return nz(Math.atan2(n.x, n.z));
 }
 
 export interface WallPlacement {
@@ -139,9 +144,9 @@ export function snapToWallPlacement(
   const n = inwardNormal(wall);
   return {
     position: {
-      x: px + n.x * (dims.d / 2),
-      y: mountHeight + dims.h / 2,
-      z: pz + n.z * (dims.d / 2),
+      x: nz(px + n.x * (dims.d / 2)),
+      y: nz(mountHeight + dims.h / 2),
+      z: nz(pz + n.z * (dims.d / 2)),
     },
     yaw: wallYaw(wall),
   };

@@ -6,10 +6,16 @@
 import { useEffect, useRef } from 'react';
 import { OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
+import { Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import type { AABB } from '@core/index';
 import { useScene } from '@ui/store';
 import { cameraBus, pointerBridge } from './registry';
+
+/** How far past the room edge the view target may pan (metres). */
+const PAN_MARGIN = 4;
+/** Metres moved per arrow-key press, scaled by room size. */
+const PAN_STEP = 0.5;
 
 export function CameraRig() {
   const viewMode = useScene((s) => s.viewMode);
@@ -53,9 +59,60 @@ export function CameraRig() {
       cam.position.copy(controls.target.clone().add(dir.multiplyScalar(dist)));
       controls.update();
     };
+
+    // Arrow-key panning: move BOTH the orbit target and the camera by the same
+    // ground-plane vector (so the view slides without rotating), then clamp the
+    // target inside the room's bounds + margin so the user can never fly away.
+    const forwardDir = new Vector3();
+    const rightDir = new Vector3();
+    const move = new Vector3();
+    cameraBus.pan = (forward, right) => {
+      const controls = controlsRef.current;
+      if (!controls) return;
+      const cam = controls.object;
+      const room = useScene.getState().project.room;
+      const step = PAN_STEP * Math.max(1, Math.min(2.5, Math.max(room.width, room.depth) / 4));
+
+      // Camera forward projected onto the ground plane.
+      cam.getWorldDirection(forwardDir);
+      forwardDir.y = 0;
+      if (forwardDir.lengthSq() < 1e-6) forwardDir.set(0, 0, -1);
+      forwardDir.normalize();
+      rightDir.set(forwardDir.z, 0, -forwardDir.x); // 90° clockwise on the ground
+
+      move.set(0, 0, 0);
+      move.addScaledVector(forwardDir, forward * step);
+      move.addScaledVector(rightDir, right * step);
+
+      const maxX = room.width / 2 + PAN_MARGIN;
+      const maxZ = room.depth / 2 + PAN_MARGIN;
+      const nextTx = Math.max(-maxX, Math.min(maxX, controls.target.x + move.x));
+      const nextTz = Math.max(-maxZ, Math.min(maxZ, controls.target.z + move.z));
+      move.x = nextTx - controls.target.x;
+      move.z = nextTz - controls.target.z;
+
+      controls.target.x = nextTx;
+      controls.target.z = nextTz;
+      cam.position.x += move.x;
+      cam.position.z += move.z;
+      controls.update();
+    };
+
+    cameraBus.recenter = () => {
+      const controls = controlsRef.current;
+      if (!controls) return;
+      const cam = controls.object;
+      controls.target.set(0, 0, 0);
+      if (useScene.getState().viewMode === '3d') cam.position.set(6, 5, 7);
+      else cam.position.set(0, 20, 0.001);
+      controls.update();
+    };
+
     return () => {
       cameraBus.setPreset = null;
       cameraBus.frame = null;
+      cameraBus.pan = null;
+      cameraBus.recenter = null;
     };
   }, []);
 

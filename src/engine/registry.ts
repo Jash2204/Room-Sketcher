@@ -13,9 +13,13 @@ export type CameraPreset = 'iso' | 'front' | 'top';
 interface CameraBus {
   setPreset: ((preset: CameraPreset) => void) | null;
   frame: ((box: AABB) => void) | null;
+  /** Pan the view in the ground plane, relative to the camera facing. */
+  pan: ((forward: number, right: number) => void) | null;
+  /** Recentre the view on the room origin (and reset to iso in 3D). */
+  recenter: (() => void) | null;
 }
 
-export const cameraBus: CameraBus = { setPreset: null, frame: null };
+export const cameraBus: CameraBus = { setPreset: null, frame: null, pan: null, recenter: null };
 
 /** Set from inside the Canvas so DOM drag events can raycast to the floor. */
 interface PointerBridge {

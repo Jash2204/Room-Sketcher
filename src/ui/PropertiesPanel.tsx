@@ -19,14 +19,18 @@ import {
 } from '@core/index';
 import { useScene } from '@ui/store';
 import { NumberField } from './NumberField';
+import { WallPropertiesPanel } from './WallPropertiesPanel';
 
 export function PropertiesPanel() {
+  const editorMode = useScene((s) => s.editorMode);
   const selection = useScene((s) => s.selection);
   const item = useScene((s) =>
     s.selection.length > 0
       ? s.project.items.find((i) => i.instanceId === s.selection[s.selection.length - 1])
       : undefined,
   );
+
+  if (editorMode === 'walls') return <WallPropertiesPanel />;
 
   if (selection.length === 0 || !item) {
     return (

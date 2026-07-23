@@ -9,14 +9,16 @@ import type {
   Project,
   RoomConfig,
   RoomCut,
+  Vec2,
   Vec3,
 } from '@shared/types';
 import { SCHEMA_VERSION } from '@shared/schemas';
 import type { Command, ItemPatch } from './commands';
 import { captureBefore } from './commands';
 import { restingY, topSurfaceY } from './placement';
-import { makeRectRoom, snapToWallPlacement } from './walls';
-import { buildRoomConfig } from './roomPlan';
+import { makeRectRoom, nearestWall, snapToWallPlacement } from './walls';
+import { buildCustomRoom, buildRoomConfig } from './roomPlan';
+import { validateRoomPolygon } from './wallEdit';
 import { clampDims, clampRoomDimension } from './validation';
 
 export type IdGenerator = () => string;
@@ -158,6 +160,45 @@ export function makeRoomCommand(
       z: item.position.z,
     });
     const patch: Partial<PlacedItem> = {
+      position: placement.position,
+      rotationEuler: { x: 0, y: placement.yaw, z: 0 },
+    };
+    patches.push({ id: item.instanceId, before: captureBefore(item, patch), after: patch });
+  }
+  if (patches.length > 0) ops.push({ kind: 'update', patches });
+  return { label, ops };
+}
+
+/**
+ * Reshape the room from a user-edited wall polygon (wall editor). Produces a
+ * custom room (polygon authoritative, cuts cleared) and re-flushes every
+ * wall-mounted item to its NEAREST wall in the new layout — wall ids are
+ * positional, so a wall added/removed elsewhere would otherwise orphan the
+ * mount. One undoable command.
+ */
+export function makeReshapeCommand(
+  label: string,
+  project: Project,
+  polygon: Vec2[],
+): Command | null {
+  const validated = validateRoomPolygon(polygon);
+  if (!validated) return null;
+  const after = buildCustomRoom(validated, project.room.height, project.room.units, {
+    ...(project.room.floorColor !== undefined ? { floorColor: project.room.floorColor } : {}),
+    ...(project.room.wallColor !== undefined ? { wallColor: project.room.wallColor } : {}),
+  });
+  const ops: Command['ops'] = [{ kind: 'room', before: project.room, after }];
+  const patches: ItemPatch[] = [];
+  for (const item of project.items) {
+    if (!item.mountWallId) continue;
+    const wall = nearestWall(after.walls, { x: item.position.x, z: item.position.z });
+    if (!wall) continue;
+    const placement = snapToWallPlacement(item.dims, item.mountHeight ?? 0, wall, {
+      x: item.position.x,
+      z: item.position.z,
+    });
+    const patch: Partial<PlacedItem> = {
+      mountWallId: wall.id,
       position: placement.position,
       rotationEuler: { x: 0, y: placement.yaw, z: 0 },
     };

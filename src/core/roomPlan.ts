@@ -144,6 +144,68 @@ export function polygonArea(poly: readonly Vec2[]): number {
   return Math.abs(polygonSignedArea(poly));
 }
 
+export interface BBox2 {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  width: number;
+  depth: number;
+}
+
+export function polygonBBox(poly: readonly Vec2[]): BBox2 {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
+  for (const p of poly) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minZ = Math.min(minZ, p.z);
+    maxZ = Math.max(maxZ, p.z);
+  }
+  return { minX, maxX, minZ, maxZ, width: maxX - minX, depth: maxZ - minZ };
+}
+
+/** Axis-aligned rectangle polygon centred on the origin, CCW. */
+export function rectanglePolygon(width: number, depth: number): Vec2[] {
+  const hw = width / 2;
+  const hd = depth / 2;
+  return normalizeCcw([
+    { x: -hw, z: -hd },
+    { x: hw, z: -hd },
+    { x: hw, z: hd },
+    { x: -hw, z: hd },
+  ]);
+}
+
+/**
+ * Remove duplicate consecutive vertices and collinear middles — a straight
+ * run of edges collapses to a single edge. Keeps the polygon minimal so wall
+ * counts reflect distinct walls.
+ */
+export function mergeCollinear(poly: readonly Vec2[], eps = 1e-7): Vec2[] {
+  const dedup: Vec2[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i]!;
+    const q = poly[(i + 1) % poly.length]!;
+    if (Math.abs(p.x - q.x) < eps && Math.abs(p.z - q.z) < eps) continue;
+    dedup.push({ x: p.x, z: p.z });
+  }
+  const n = dedup.length;
+  if (n < 3) return dedup;
+  const out: Vec2[] = [];
+  for (let i = 0; i < n; i++) {
+    const prev = dedup[(i - 1 + n) % n]!;
+    const cur = dedup[i]!;
+    const next = dedup[(i + 1) % n]!;
+    const cross = (cur.x - prev.x) * (next.z - prev.z) - (cur.z - prev.z) * (next.x - prev.x);
+    if (Math.abs(cross) < eps) continue; // collinear: drop cur
+    out.push({ x: cur.x, z: cur.z });
+  }
+  return out;
+}
+
 /**
  * Normalise winding so that walking the polygon keeps the interior on the
  * LEFT when viewed from above (+y looking down): that is signed area > 0 in
@@ -243,6 +305,41 @@ export function buildRoomConfig(
 }
 
 /**
+ * Build a RoomConfig from an authoritative user-edited polygon (wall editor).
+ * `cuts` is cleared — the polygon is now the source of truth — and width/depth
+ * follow the polygon's bounding box. A polygon that reduces to a plain
+ * rectangle drops back to the legacy rectangle (four n/e/s/w walls, no
+ * floorPlan) so simple rooms stay simple.
+ */
+export function buildCustomRoom(
+  polygon: readonly Vec2[],
+  height: number,
+  units: RoomConfig['units'],
+  appearance: Pick<RoomConfig, 'floorColor' | 'wallColor'> = {},
+): RoomConfig {
+  const merged = normalizeCcw(mergeCollinear(polygon));
+  const bbox = polygonBBox(merged);
+  const isRect =
+    merged.length === 4 && Math.abs(polygonArea(merged) - bbox.width * bbox.depth) < 1e-6;
+  const base: RoomConfig = {
+    width: bbox.width,
+    depth: bbox.depth,
+    height,
+    walls: isRect ? wallsForRect(bbox.width, bbox.depth, height) : wallsForPolygon(merged, height),
+    units,
+    ...appearance,
+  };
+  if (!isRect) base.floorPlan = merged;
+  return base;
+}
+
+/** The room's editable floor polygon: authored plan, or its rectangle. */
+export function roomPolygon(room: RoomConfig): Vec2[] {
+  if (room.floorPlan) return room.floorPlan.map((p) => ({ x: p.x, z: p.z }));
+  return rectanglePolygon(room.width, room.depth);
+}
+
+/**
  * Walls from a floor polygon: one segment per edge, inward normal from the
  * winding (interior on the left of travel ⇒ inward = left-hand normal).
  * Ids are positional (`wall-p0` …) and stay stable while the vertex count
@@ -256,7 +353,8 @@ export function wallsForPolygon(poly: readonly Vec2[], height: number): WallSegm
     const len = Math.hypot(dx, dz) || 1;
     // With positive signed area (see normalizeCcw), the interior lies on the
     // (−dz, dx) side of each edge — verified: north wall west→east ⇒ (0, 1).
-    const inward = { x: -dz / len, z: dx / len };
+    // `|| 0` collapses -0 so serialise → reload stays byte-identical.
+    const inward = { x: -dz / len || 0, z: dx / len || 0 };
     return {
       id: `wall-p${i}`,
       from: { ...from },
