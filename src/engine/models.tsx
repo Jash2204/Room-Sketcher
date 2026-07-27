@@ -47,6 +47,8 @@ interface PartMaterialProps {
   /** Part-local glow (lamp shades, screens); suppressed while tinted. */
   emissive?: string;
   emissiveIntensity?: number;
+  /** Translucent (glass panels); lock transparency still takes precedence. */
+  glass?: boolean;
 }
 
 function PartMaterial({
@@ -55,10 +57,13 @@ function PartMaterial({
   metalness = 0,
   emissive,
   emissiveIntensity,
+  glass = false,
 }: PartMaterialProps) {
   const s = useContext(ShadingContext);
   const e = s.override ? s.emissive : (emissive ?? '#000000');
   const ei = s.override ? s.emissiveIntensity : (emissiveIntensity ?? 1);
+  const transparent = s.transparent || glass;
+  const opacity = s.transparent ? s.opacity : glass ? 0.3 : 1;
   return (
     <meshStandardMaterial
       color={color}
@@ -66,8 +71,8 @@ function PartMaterial({
       metalness={metalness}
       emissive={e}
       emissiveIntensity={ei}
-      transparent={s.transparent}
-      opacity={s.opacity}
+      transparent={transparent}
+      opacity={opacity}
     />
   );
 }
@@ -639,6 +644,444 @@ function Lamp({ color, presetId }: ModelProps) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
+//  Seating / living extras
+// ─────────────────────────────────────────────────────────────────────
+
+function Ottoman({ dims, color, presetId }: ModelProps) {
+  const round = presetId === 'pouffe';
+  const legH = frac(0.06, dims.h, 0.14);
+  const body = tint(color, 0.1);
+  return (
+    <group>
+      {round ? (
+        <Cyl
+          p={[0, legH / 2, 0]}
+          rTop={0.48}
+          rBottom={0.46}
+          h={1 - legH}
+          color={body}
+          roughness={0.95}
+          segments={24}
+        />
+      ) : (
+        <B p={[0, legH / 2, 0]} s={[1, 1 - legH, 1]} color={body} roughness={0.95} />
+      )}
+      {!round &&
+        [-0.4, 0.4].map((x) =>
+          [-0.4, 0.4].map((z) => (
+            <B
+              key={`${x}${z}`}
+              p={[x, -0.5 + legH / 2, z]}
+              s={[0.06, legH, 0.06]}
+              color="#2b2019"
+            />
+          )),
+        )}
+    </group>
+  );
+}
+
+function BarStool({ dims, color }: ModelProps) {
+  const seatT = frac(0.06, dims.h, 0.12);
+  const seatY = 0.5 - seatT;
+  const leg = tint(color, -0.25);
+  return (
+    <group>
+      <Cyl
+        p={[0, seatY, 0]}
+        rTop={0.42}
+        rBottom={0.42}
+        h={seatT}
+        color={tint(color, 0.15)}
+        roughness={0.6}
+      />
+      <Cyl
+        p={[0, 0, 0]}
+        rTop={0.05}
+        rBottom={0.05}
+        h={2 * seatY}
+        color={leg}
+        metalness={0.6}
+        roughness={0.4}
+      />
+      <Cyl
+        p={[0, -0.2, 0]}
+        rTop={0.34}
+        rBottom={0.34}
+        h={0.025}
+        color={leg}
+        metalness={0.6}
+        roughness={0.4}
+      />
+      <Cyl
+        p={[0, -0.48, 0]}
+        rTop={0.36}
+        rBottom={0.4}
+        h={0.04}
+        color={tint(color, -0.3)}
+        roughness={0.5}
+      />
+    </group>
+  );
+}
+
+function RoundTable({ dims, color }: ModelProps) {
+  const topT = frac(0.05, dims.h, 0.12);
+  const top = tint(color, 0.08);
+  const leg = tint(color, -0.25);
+  return (
+    <group>
+      <Cyl
+        p={[0, 0.5 - topT / 2, 0]}
+        rTop={0.5}
+        rBottom={0.49}
+        h={topT}
+        color={top}
+        roughness={0.7}
+        segments={28}
+      />
+      <Cyl p={[0, 0, 0]} rTop={0.06} rBottom={0.08} h={1 - topT} color={leg} />
+      <Cyl p={[0, -0.47, 0]} rTop={0.34} rBottom={0.38} h={0.05} color={leg} />
+    </group>
+  );
+}
+
+function Fireplace({ color }: ModelProps) {
+  return (
+    <group>
+      <B p={[0, 0, -0.1]} s={[1, 1, 0.8]} color={color} roughness={0.7} />
+      {/* glowing firebox recess */}
+      <B
+        p={[0, -0.05, 0.3]}
+        s={[0.6, 0.55, 0.4]}
+        color="#1a1614"
+        roughness={1}
+        emissive="#7a2a08"
+        emissiveIntensity={0.4}
+      />
+      <B p={[0, 0.42, 0.12]} s={[1.1, 0.1, 0.55]} color={tint(color, -0.15)} />
+    </group>
+  );
+}
+
+function Lounger({ color }: ModelProps) {
+  const body = tint(color, 0.1);
+  const frame = tint(color, -0.3);
+  return (
+    <group>
+      <B p={[0, -0.28, 0.05]} s={[0.9, 0.12, 0.86]} color={body} roughness={0.9} />
+      {/* stepped, inclined head at −z */}
+      <B p={[0, -0.13, -0.32]} s={[0.86, 0.12, 0.22]} color={body} roughness={0.9} />
+      <B p={[0, 0.02, -0.42]} s={[0.86, 0.12, 0.14]} color={body} roughness={0.9} />
+      {[-0.4, 0.4].map((x) =>
+        [-0.42, 0.42].map((z) => (
+          <B key={`${x}${z}`} p={[x, -0.42, z]} s={[0.05, 0.16, 0.05]} color={frame} />
+        )),
+      )}
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+//  Kitchen appliances
+// ─────────────────────────────────────────────────────────────────────
+
+function Appliance({ dims, color, presetId }: ModelProps) {
+  const fridge = presetId === 'fridge';
+  const doorT = frac(0.02, dims.d, 0.1);
+  const handle = '#8a9099';
+  return (
+    <group>
+      <B
+        p={[0, 0, -doorT / 2]}
+        s={[1, 1, 1 - doorT]}
+        color={color}
+        roughness={0.35}
+        metalness={0.5}
+      />
+      <B
+        p={[0, 0, 0.5 - doorT / 2]}
+        s={[0.96, 0.98, doorT]}
+        color={tint(color, 0.05)}
+        roughness={0.3}
+        metalness={0.5}
+      />
+      {fridge ? (
+        <>
+          {/* fridge/freezer split + two handles */}
+          <B p={[0, -0.05, 0.5]} s={[0.98, 0.02, 0.02]} color={tint(color, -0.35)} />
+          <B
+            p={[-0.4, 0.22, 0.5 + 0.01]}
+            s={[0.03, 0.45, 0.03]}
+            color={handle}
+            metalness={0.7}
+            roughness={0.3}
+          />
+          <B
+            p={[-0.4, -0.28, 0.5 + 0.01]}
+            s={[0.03, 0.3, 0.03]}
+            color={handle}
+            metalness={0.7}
+            roughness={0.3}
+          />
+        </>
+      ) : (
+        <B
+          p={[-0.4, 0, 0.5 + 0.01]}
+          s={[0.03, 0.6, 0.03]}
+          color={handle}
+          metalness={0.7}
+          roughness={0.3}
+        />
+      )}
+    </group>
+  );
+}
+
+function Stove({ dims, color }: ModelProps) {
+  const doorT = frac(0.02, dims.d, 0.1);
+  return (
+    <group>
+      <B
+        p={[0, -0.05, -doorT / 2]}
+        s={[1, 0.9, 1 - doorT]}
+        color={color}
+        roughness={0.4}
+        metalness={0.4}
+      />
+      <B p={[0, 0.46, 0]} s={[1, 0.04, 1]} color="#1c1e22" roughness={0.3} />
+      {[
+        [-0.22, -0.22],
+        [0.22, -0.22],
+        [-0.22, 0.22],
+        [0.22, 0.22],
+      ].map(([x, z], i) => (
+        <Cyl key={i} p={[x!, 0.49, z!]} rTop={0.13} rBottom={0.13} h={0.02} color="#0d0e10" />
+      ))}
+      <B
+        p={[0, -0.15, 0.5 - doorT / 2]}
+        s={[0.86, 0.5, doorT]}
+        color="#26292e"
+        roughness={0.2}
+        metalness={0.5}
+        emissive="#150a04"
+        emissiveIntensity={0.2}
+      />
+      <B p={[0, 0.16, 0.5]} s={[0.7, 0.05, 0.03]} color="#8a9099" metalness={0.7} roughness={0.3} />
+    </group>
+  );
+}
+
+function Cabinet({ dims, color, presetId }: ModelProps) {
+  const island = presetId === 'kitchen-island';
+  const doorT = frac(0.02, dims.d, 0.12);
+  const counterH = frac(0.04, dims.h, 0.1);
+  const body = tint(color, -0.05);
+  const doors = dims.w > 0.8 ? 2 : 1;
+  return (
+    <group>
+      <B p={[0, -counterH / 2, -doorT / 2]} s={[1, 1 - counterH, 1 - doorT]} color={body} />
+      <B
+        p={[0, 0.5 - counterH / 2, 0]}
+        s={[island ? 1.04 : 1.0, counterH, island ? 1.06 : 1.02]}
+        color={tint(color, island ? -0.32 : -0.15)}
+        roughness={0.4}
+      />
+      {doors === 2 ? (
+        <>
+          <B
+            p={[-0.25, -counterH / 2, 0.5 - doorT / 2]}
+            s={[0.47, 0.86 - counterH, doorT]}
+            color={tint(color, 0.08)}
+          />
+          <B
+            p={[0.25, -counterH / 2, 0.5 - doorT / 2]}
+            s={[0.47, 0.86 - counterH, doorT]}
+            color={tint(color, 0.08)}
+          />
+          <B
+            p={[-0.03, 0, 0.5 + 0.008]}
+            s={[0.02, 0.12, 0.02]}
+            color="#c9b37e"
+            metalness={0.6}
+            roughness={0.35}
+          />
+          <B
+            p={[0.03, 0, 0.5 + 0.008]}
+            s={[0.02, 0.12, 0.02]}
+            color="#c9b37e"
+            metalness={0.6}
+            roughness={0.35}
+          />
+        </>
+      ) : (
+        <>
+          <B
+            p={[0, -counterH / 2, 0.5 - doorT / 2]}
+            s={[0.9, 0.86 - counterH, doorT]}
+            color={tint(color, 0.08)}
+          />
+          <B
+            p={[0.34, 0, 0.5 + 0.008]}
+            s={[0.02, 0.12, 0.02]}
+            color="#c9b37e"
+            metalness={0.6}
+            roughness={0.35}
+          />
+        </>
+      )}
+    </group>
+  );
+}
+
+function Microwave({ color }: ModelProps) {
+  return (
+    <group>
+      <B p={[0, 0, 0]} s={[1, 1, 1]} color={color} roughness={0.4} metalness={0.3} />
+      <B
+        p={[-0.12, 0, 0.5]}
+        s={[0.6, 0.8, 0.02]}
+        color="#0d1015"
+        roughness={0.1}
+        metalness={0.4}
+        emissive="#0a0d12"
+        emissiveIntensity={0.2}
+      />
+      <B p={[0.34, 0, 0.5]} s={[0.18, 0.85, 0.02]} color={tint(color, -0.2)} />
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+//  Bathroom
+// ─────────────────────────────────────────────────────────────────────
+
+function Toilet({ color }: ModelProps) {
+  return (
+    <group>
+      <B p={[0, 0.08, -0.35]} s={[0.7, 0.55, 0.28]} color={color} roughness={0.3} />
+      <Cyl
+        p={[0, -0.14, 0.08]}
+        rTop={0.3}
+        rBottom={0.22}
+        h={0.42}
+        color={color}
+        roughness={0.3}
+        segments={20}
+      />
+      <Cyl
+        p={[0, 0.1, 0.08]}
+        rTop={0.33}
+        rBottom={0.33}
+        h={0.06}
+        color={tint(color, -0.06)}
+        roughness={0.3}
+        segments={20}
+      />
+    </group>
+  );
+}
+
+function BathroomSink({ color }: ModelProps) {
+  return (
+    <group>
+      <Cyl p={[0, -0.15, 0]} rTop={0.12} rBottom={0.16} h={0.7} color={color} roughness={0.3} />
+      <B p={[0, 0.4, 0.02]} s={[1, 0.2, 0.9]} color={color} roughness={0.25} />
+      <B p={[0, 0.47, 0.05]} s={[0.78, 0.1, 0.66]} color={tint(color, -0.15)} roughness={0.2} />
+      <Cyl
+        p={[0, 0.52, -0.34]}
+        rTop={0.02}
+        rBottom={0.02}
+        h={0.14}
+        color="#9aa4ad"
+        metalness={0.8}
+        roughness={0.2}
+      />
+    </group>
+  );
+}
+
+function Bathtub({ color }: ModelProps) {
+  return (
+    <group>
+      <B p={[0, 0, 0]} s={[1, 1, 1]} color={color} roughness={0.25} />
+      <B p={[0, 0.22, 0]} s={[0.86, 0.66, 0.82]} color={tint(color, -0.12)} roughness={0.2} />
+      <B p={[0, 0.3, 0]} s={[0.78, 0.5, 0.74]} color={tint(color, -0.02)} roughness={0.15} />
+    </group>
+  );
+}
+
+function Shower({ color }: ModelProps) {
+  return (
+    <group>
+      <B p={[0, -0.45, 0]} s={[1, 0.1, 1]} color={tint(color, -0.1)} roughness={0.4} />
+      <B
+        p={[0, 0.05, 0.5]}
+        s={[1, 0.9, 0.02]}
+        color="#bcd3e0"
+        roughness={0.05}
+        metalness={0.1}
+        glass
+      />
+      <B
+        p={[0.5, 0.05, 0]}
+        s={[0.02, 0.9, 1]}
+        color="#bcd3e0"
+        roughness={0.05}
+        metalness={0.1}
+        glass
+      />
+      <Cyl
+        p={[-0.35, 0.45, -0.35]}
+        rTop={0.07}
+        rBottom={0.07}
+        h={0.03}
+        color="#9aa4ad"
+        metalness={0.8}
+        roughness={0.2}
+      />
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
+//  Outdoor & wall decor
+// ─────────────────────────────────────────────────────────────────────
+
+function Parasol({ color }: ModelProps) {
+  return (
+    <group>
+      <Cyl
+        p={[0, 0, 0]}
+        rTop={0.02}
+        rBottom={0.02}
+        h={1}
+        color="#6a5a3a"
+        metalness={0.3}
+        roughness={0.6}
+      />
+      <Cyl p={[0, -0.48, 0]} rTop={0.17} rBottom={0.2} h={0.06} color="#3a3a3e" roughness={0.6} />
+      <mesh position={[0, 0.42, 0]} castShadow>
+        <coneGeometry args={[0.5, 0.28, 10]} />
+        <PartMaterial color={color} roughness={0.9} />
+      </mesh>
+    </group>
+  );
+}
+
+function WallArt({ color, presetId }: ModelProps) {
+  const board = presetId === 'whiteboard';
+  const canvas = board ? '#f4f6f8' : color;
+  const frame = board ? '#c8ccd2' : tint(color, -0.4);
+  return (
+    <group>
+      <B p={[0, 0, -0.1]} s={[1, 1, 0.6]} color={frame} roughness={0.6} />
+      <B p={[0, 0, 0.2]} s={[0.88, 0.88, 0.4]} color={canvas} roughness={board ? 0.3 : 0.8} />
+    </group>
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────
 //  Fallback + dispatch
 // ─────────────────────────────────────────────────────────────────────
 
@@ -681,19 +1124,59 @@ const MODEL_BY_ID: Record<string, (props: ModelProps) => JSX.Element> = {
   'plant-pot': Plant,
   'floor-lamp': Lamp,
   'table-lamp': Lamp,
+
+  // ── extended catalogue ──
+  'sofa-2seat': Sofa,
+  recliner: Sofa,
+  ottoman: Ottoman,
+  bench: Table,
+  'bar-stool': BarStool,
+  'bed-queen': Bed,
+  crib: Bed,
+  vanity: Table,
+  'blanket-box': Ottoman,
+  'dining-table-round': RoundTable,
+  sideboard: TvUnit,
+  'bar-cart': Table,
+  'console-table': Table,
+  fireplace: Fireplace,
+  pouffe: Ottoman,
+  fridge: Appliance,
+  oven: Stove,
+  dishwasher: Appliance,
+  'kitchen-island': Cabinet,
+  'base-cabinet': Cabinet,
+  'wall-cabinet': Cabinet,
+  microwave: Microwave,
+  toilet: Toilet,
+  'bathroom-sink': BathroomSink,
+  bathtub: Bathtub,
+  shower: Shower,
+  'towel-rail': WallShelf,
+  'filing-cabinet': Dresser,
+  whiteboard: WallArt,
+  'patio-table': Table,
+  'patio-chair': Chair,
+  'sun-lounger': Lounger,
+  parasol: Parasol,
+  planter: Ottoman,
+  'wall-art': WallArt,
+  'wall-clock': WallArt,
+  'floor-mirror': WallMirror,
 };
 
 export function FurnitureModel({
-  preset,
   presetId,
   dims,
+  color,
 }: {
   preset: FurniturePreset | undefined;
   presetId: string;
   dims: Dims;
+  /** Effective colour: per-item override → preset colour → fallback. */
+  color: string;
 }) {
-  const color = preset?.color ?? (preset ? '#6b7280' : '#8a8a8a');
-  const Model = preset ? MODEL_BY_ID[preset.id] : undefined;
+  const Model = MODEL_BY_ID[presetId];
   const props = useMemo(() => ({ dims, color, presetId }), [dims, color, presetId]);
   if (!Model) return <PlainBox color={color} />;
   return <Model {...props} />;

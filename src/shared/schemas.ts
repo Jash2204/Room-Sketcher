@@ -36,6 +36,9 @@ export const categorySchema = z.enum([
   'living',
   'storage',
   'office',
+  'kitchen',
+  'bathroom',
+  'outdoor',
   'decor',
 ]);
 
@@ -88,6 +91,10 @@ export const placedItemSchema = z.object({
   locked: z.boolean().optional(),
   groupId: z.string().optional(),
   name: z.string().max(200).optional(),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/)
+    .optional(),
 });
 
 export const wallSegmentSchema = z.object({

@@ -72,11 +72,19 @@ Implemented and tested:
   (clamped to the room + a margin so you can't fly away), Home / ⌂ Recenter
   returns to centre
 - Renderer-side wall fading (walls between camera and room fade out)
-- Data-driven catalogue (25 presets), search, custom user presets
+- Data-driven catalogue (60+ presets across seating, bedroom, dining, living,
+  kitchen, bathroom, storage, office, outdoor, decor), searchable and
+  filterable by category chips; custom user presets (own dims / mount /
+  category / colour)
+- **Per-item configuration**: rename and recolour any placed item (with
+  reset-to-preset-default); the override is stored on the item, threaded into
+  the parametric model, undoable, and round-trips through save/load
 - **Procedural parametric furniture models** (`src/engine/models.tsx`): sofas
   with cushions/armrests, beds with headboards and pillows, tables and chairs
   with legs, wardrobes with doors and handles, bookshelves with books, glowing
-  lamp shades, plants, TVs — composed from primitives, no external assets.
+  lamp shades, plants, TVs, plus kitchen appliances (fridge, stove, cabinets,
+  island), bathroom fixtures (toilet, sink, tub, glass shower), and outdoor
+  pieces (parasol, lounger) — composed from primitives, no external assets.
   Detail sizes derive from real-world metres, so resizing keeps proportions.
   Unknown/custom presets fall back to the plain box proxy
 - Rugs and similar flat items opt out of collision (`collides: false` on the

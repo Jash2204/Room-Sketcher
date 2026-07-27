@@ -4,36 +4,45 @@
  * click-to-arm placement as the keyboard-accessible fallback.
  */
 import { useMemo, useState } from 'react';
-import type { CustomPreset, FurniturePreset, RoomCorner, RoomCut } from '@shared/types';
+import type { Category, CustomPreset, FurniturePreset, RoomCorner, RoomCut } from '@shared/types';
 import { formatLength, metresToUnit, parseLength, unitToMetres } from '@core/index';
+import { CATEGORY_LABELS, CATEGORY_ORDER } from '@catalogue/presets';
 import { useScene } from '@ui/store';
 import { saveCustomPreset, deleteCustomPreset } from '@persistence/local';
 import { NumberField } from './NumberField';
 
 export function CataloguePanel() {
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<Category | 'all'>('all');
   const [showCustomForm, setShowCustomForm] = useState(false);
   const allPresets = useScene((s) => s.allPresets);
   const customPresets = useScene((s) => s.customPresets);
   const ghost = useScene((s) => s.ghost);
 
+  // Only show category chips that actually have items (built-in + custom).
+  const activeCategories = useMemo(() => {
+    const present = new Set(allPresets().map((p) => p.category));
+    return CATEGORY_ORDER.filter((c) => present.has(c));
+  }, [allPresets, customPresets]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const presets = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = allPresets();
-    if (!q) return list;
-    return list.filter(
-      (p) =>
+    return allPresets().filter((p) => {
+      if (category !== 'all' && p.category !== category) return false;
+      if (!q) return true;
+      return (
         p.name.toLowerCase().includes(q) ||
         p.category.includes(q) ||
-        p.tags?.some((t) => t.toLowerCase().includes(q)),
-    );
-  }, [query, allPresets, customPresets]); // eslint-disable-line react-hooks/exhaustive-deps
+        p.tags?.some((t) => t.toLowerCase().includes(q))
+      );
+    });
+  }, [query, category, allPresets, customPresets]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="panel catalogue-panel">
       <RoomSection />
       <div className="panel-title">
-        Furniture
+        Furniture <span className="count-pill">{presets.length}</span>
         <button
           className="mini"
           onClick={() => setShowCustomForm((v) => !v)}
@@ -50,6 +59,23 @@ export function CataloguePanel() {
         onChange={(e) => setQuery(e.target.value)}
         aria-label="Search furniture"
       />
+      <div className="cat-chips">
+        <button
+          className={`chip${category === 'all' ? ' active' : ''}`}
+          onClick={() => setCategory('all')}
+        >
+          All
+        </button>
+        {activeCategories.map((c) => (
+          <button
+            key={c}
+            className={`chip${category === c ? ' active' : ''}`}
+            onClick={() => setCategory(c)}
+          >
+            {CATEGORY_LABELS[c]}
+          </button>
+        ))}
+      </div>
       {ghost ? (
         <div className="hint">Click in the room to place · Esc to cancel</div>
       ) : (
@@ -291,6 +317,7 @@ function CustomPresetForm({ onDone }: { onDone: () => void }) {
   const [d, setD] = useState(0.5);
   const [h, setH] = useState(1);
   const [mount, setMount] = useState<'floor' | 'wall'>('floor');
+  const [category, setCategory] = useState<Category>('decor');
   const [color, setColor] = useState('#5a6a7a');
   const [canSupport, setCanSupport] = useState(false);
 
@@ -298,7 +325,7 @@ function CustomPresetForm({ onDone }: { onDone: () => void }) {
     const preset: CustomPreset = {
       id: `custom-${crypto.randomUUID()}`,
       name: name.trim() || 'Custom item',
-      category: 'decor',
+      category,
       mount,
       defaultDims: {
         w: Math.max(0.05, w),
@@ -322,6 +349,17 @@ function CustomPresetForm({ onDone }: { onDone: () => void }) {
         <NumberField label="H" value={h} suffix="m" step={0.05} onCommit={setH} />
       </div>
       <div className="btn-row">
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value as Category)}
+          aria-label="Category"
+        >
+          {CATEGORY_ORDER.map((c) => (
+            <option key={c} value={c}>
+              {CATEGORY_LABELS[c]}
+            </option>
+          ))}
+        </select>
         <select
           value={mount}
           onChange={(e) => setMount(e.target.value as 'floor' | 'wall')}

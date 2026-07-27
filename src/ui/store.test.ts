@@ -3,7 +3,13 @@
  * state level (no browser/GPU needed thanks to the /core boundary).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { allWalls, deserializeProject, roomPolygon, serializeProject } from '@core/index';
+import {
+  allWalls,
+  billOfMaterials,
+  deserializeProject,
+  roomPolygon,
+  serializeProject,
+} from '@core/index';
 import { FURNITURE_PRESETS } from '@catalogue/presets';
 import { __resetHistoryForTests, useScene } from './store';
 
@@ -126,6 +132,41 @@ describe('grouping and duplication', () => {
     expect(cloneGroup).toBeDefined();
     expect(cloneGroup).not.toBe(groupId);
     expect(state().project.items[3]!.groupId).toBe(cloneGroup);
+  });
+});
+
+describe('per-item configuration (colour + name)', () => {
+  it('recolour and rename are undoable and survive save/reload', () => {
+    state().placePreset('sofa-3seat', { position: { x: 0, y: 0.425, z: 0 }, yaw: 0 });
+    const id = state().project.items[0]!.instanceId;
+
+    state().setItemProps(id, { color: '#ff8800' }, 'recolour');
+    state().setItemProps(id, { name: 'Reading sofa' }, 'rename');
+    expect(state().project.items[0]!.color).toBe('#ff8800');
+    expect(state().project.items[0]!.name).toBe('Reading sofa');
+
+    // Round-trips through save/load.
+    const json = serializeProject(state().project);
+    const result = deserializeProject(json, new Set(FURNITURE_PRESETS.map((p) => p.id)));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project).toEqual(state().project);
+
+    // Undo removes the name, then the colour.
+    state().undo();
+    expect(state().project.items[0]!.name).toBeUndefined();
+    expect(state().project.items[0]!.color).toBe('#ff8800');
+    state().undo();
+    expect(state().project.items[0]!.color).toBeUndefined();
+  });
+
+  it('a custom colour lands in the BOM name/dims aggregation unchanged', () => {
+    state().placePreset('armchair', { position: { x: 0, y: 0.425, z: 0 }, yaw: 0 });
+    const id = state().project.items[0]!.instanceId;
+    state().setItemProps(id, { name: 'Blue chair', color: '#3355ff' }, 'config');
+    const rows = billOfMaterials(state().project.items, state().resolvePreset);
+    expect(rows[0]!.name).toBe('Blue chair');
+    expect(rows[0]!.count).toBe(1);
   });
 });
 

@@ -65,7 +65,12 @@ export function FurnitureItem({
       onClick={onClick}
     >
       <ShadingContext.Provider value={shading}>
-        <FurnitureModel preset={preset} presetId={item.presetId} dims={item.dims} />
+        <FurnitureModel
+          preset={preset}
+          presetId={item.presetId}
+          dims={item.dims}
+          color={item.color ?? preset?.color ?? (preset ? '#6b7280' : '#8a8a8a')}
+        />
       </ShadingContext.Provider>
       {selected || !preset ? <OutlineBox color={preset ? '#7ecaff' : '#ffb020'} /> : null}
     </group>

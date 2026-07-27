@@ -27,7 +27,17 @@ export interface Dims {
   h: number;
 }
 
-export type Category = 'seating' | 'bedroom' | 'dining' | 'living' | 'storage' | 'office' | 'decor';
+export type Category =
+  | 'seating'
+  | 'bedroom'
+  | 'dining'
+  | 'living'
+  | 'storage'
+  | 'office'
+  | 'kitchen'
+  | 'bathroom'
+  | 'outdoor'
+  | 'decor';
 
 export type MountType = 'floor' | 'wall' | 'freestanding';
 
@@ -86,6 +96,8 @@ export interface PlacedItem {
   groupId?: string;
   /** User override display name. */
   name?: string;
+  /** Per-item colour override (hex); falls back to the preset colour. */
+  color?: string;
 }
 
 export interface WallSegment {

@@ -4,6 +4,7 @@
  * through /core (clamping, resting-Y) — typed commits are single commands,
  * scrubs coalesce via the gesture protocol.
  */
+import { useState } from 'react';
 import type { PlacedItem } from '@shared/types';
 import {
   degToRad,
@@ -92,6 +93,71 @@ function MultiSelectTools({ count }: { count: number }) {
       <div className="btn-row">
         <button onClick={groupSelection}>Group</button>
         <button onClick={ungroupSelection}>Ungroup</button>
+      </div>
+    </div>
+  );
+}
+
+/** Per-item configuration: rename and recolour (with reset-to-default). */
+function AppearanceGroup({ item, defaultColor }: { item: PlacedItem; defaultColor: string }) {
+  const id = item.instanceId;
+  const locked = item.locked === true;
+  const [nameDraft, setNameDraft] = useState(item.name ?? '');
+  const [prevId, setPrevId] = useState(id);
+  if (id !== prevId) {
+    setPrevId(id);
+    setNameDraft(item.name ?? '');
+  }
+
+  const commitName = () => {
+    const trimmed = nameDraft.trim();
+    const next = trimmed === '' ? undefined : trimmed;
+    if (next === (item.name ?? undefined)) return;
+    useScene.getState().setItemProps(id, { name: next }, 'rename item');
+  };
+
+  return (
+    <div className="prop-group">
+      <div className="prop-group-title">Appearance</div>
+      <div className="numfield">
+        <span className="numfield-label">Name</span>
+        <input
+          className="numfield-input"
+          value={nameDraft}
+          disabled={locked}
+          placeholder="(default)"
+          onChange={(e) => setNameDraft(e.target.value)}
+          onBlur={commitName}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+            e.stopPropagation();
+          }}
+          aria-label="Item name"
+        />
+      </div>
+      <div className="prop-row-color">
+        <span className="numfield-label">Colour</span>
+        <input
+          type="color"
+          disabled={locked}
+          value={item.color ?? defaultColor}
+          onChange={(e) =>
+            useScene.getState().setItemProps(id, { color: e.target.value }, 'recolour')
+          }
+          aria-label="Item colour"
+        />
+        {item.color ? (
+          <button
+            className="mini"
+            disabled={locked}
+            onClick={() =>
+              useScene.getState().setItemProps(id, { color: undefined }, 'reset colour')
+            }
+            title="Use the preset's default colour"
+          >
+            Reset
+          </button>
+        ) : null}
       </div>
     </div>
   );
@@ -239,6 +305,8 @@ function ItemProperties({ item }: { item: PlacedItem }) {
           </label>
         </div>
       </div>
+
+      <AppearanceGroup item={item} defaultColor={preset?.color ?? '#6b7280'} />
 
       <div className="prop-group">
         <div className="prop-group-title">Position</div>
