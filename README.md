@@ -68,6 +68,12 @@ Implemented and tested:
   `/core` (`wallEdit.ts`) with rectilinear-polygon validation (no
   self-intersection, minimum edge/area), each as one undoable command;
   wall-mounted items re-flush to their nearest wall after a reshape
+- **Doors & windows**: add doors and windows to any wall (in Walls mode), with
+  editable position-along-wall / width / height / sill. The solid wall is
+  decomposed in `/core` (`openings.ts`) into panels around each hole (leaving a
+  lintel and, for windows, a sill strip); the renderer draws a wood door leaf
+  or a translucent glass pane. Openings are carried across wall moves by
+  nearest-wall matching and round-trip through save/load
 - **Bounded camera panning**: arrow keys pan the view in the ground plane
   (clamped to the room + a margin so you can't fly away), Home / ⌂ Recenter
   returns to centre

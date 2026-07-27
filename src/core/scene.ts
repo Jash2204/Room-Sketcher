@@ -19,6 +19,7 @@ import { restingY, topSurfaceY } from './placement';
 import { makeRectRoom, nearestWall, snapToWallPlacement } from './walls';
 import { buildCustomRoom, buildRoomConfig } from './roomPlan';
 import { validateRoomPolygon } from './wallEdit';
+import { carryOpenings } from './openings';
 import { clampDims, clampRoomDimension } from './validation';
 
 export type IdGenerator = () => string;
@@ -148,7 +149,7 @@ export function makeRoomCommand(
     ...(project.room.floorColor !== undefined ? { floorColor: project.room.floorColor } : {}),
     ...(project.room.wallColor !== undefined ? { wallColor: project.room.wallColor } : {}),
   });
-  const after: RoomConfig = rebuilt;
+  const after: RoomConfig = { ...rebuilt, walls: carryOpenings(project.room.walls, rebuilt.walls) };
   const ops: Command['ops'] = [{ kind: 'room', before: project.room, after }];
   const patches: ItemPatch[] = [];
   for (const item of project.items) {
@@ -183,10 +184,12 @@ export function makeReshapeCommand(
 ): Command | null {
   const validated = validateRoomPolygon(polygon);
   if (!validated) return null;
-  const after = buildCustomRoom(validated, project.room.height, project.room.units, {
+  const rebuilt = buildCustomRoom(validated, project.room.height, project.room.units, {
     ...(project.room.floorColor !== undefined ? { floorColor: project.room.floorColor } : {}),
     ...(project.room.wallColor !== undefined ? { wallColor: project.room.wallColor } : {}),
   });
+  // Preserve doors/windows across the reshape by nearest-wall matching.
+  const after: RoomConfig = { ...rebuilt, walls: carryOpenings(project.room.walls, rebuilt.walls) };
   const ops: Command['ops'] = [{ kind: 'room', before: project.room, after }];
   const patches: ItemPatch[] = [];
   for (const item of project.items) {

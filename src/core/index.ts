@@ -10,6 +10,7 @@ export * from './placement';
 export * from './walls';
 export * from './roomPlan';
 export * from './wallEdit';
+export * from './openings';
 export * from './commands';
 export * from './scene';
 export * from './serialization';

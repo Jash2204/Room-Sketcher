@@ -170,6 +170,54 @@ describe('per-item configuration (colour + name)', () => {
   });
 });
 
+describe('doors & windows', () => {
+  it('adds a door and a window to a wall, undoable, surviving save/reload', () => {
+    state().addOpening(0, 'door');
+    state().addOpening(0, 'window');
+    const wall0 = () => state().project.room.walls[0]!;
+    expect(wall0().openings?.length).toBe(2);
+    expect(
+      wall0()
+        .openings!.map((o) => o.kind)
+        .sort(),
+    ).toEqual(['door', 'window']);
+
+    const json = serializeProject(state().project);
+    const result = deserializeProject(json, new Set(FURNITURE_PRESETS.map((p) => p.id)));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project).toEqual(state().project);
+
+    state().undo(); // removes the window
+    expect(wall0().openings?.length).toBe(1);
+    state().undo(); // removes the door
+    expect(wall0().openings ?? []).toHaveLength(0);
+  });
+
+  it('editing an opening clamps it to the wall and removal works', () => {
+    state().addOpening(0, 'door');
+    const wall0 = () => state().project.room.walls[0]!;
+    const id = wall0().openings![0]!.id;
+    state().updateOpening(0, id, { width: 99 }); // absurd width → clamped
+    expect(wall0().openings![0]!.width).toBeLessThanOrEqual(state().project.room.width + 1e-6);
+    state().removeOpening(0, id);
+    expect(wall0().openings ?? []).toHaveLength(0);
+  });
+
+  it('a door survives a wall move (carried by nearest-wall matching)', () => {
+    state().addOpening(0, 'door');
+    expect(state().project.room.walls[0]!.openings?.length).toBe(1);
+    // Grow the room via a wall move; the door should be carried over.
+    const poly = roomPolygon(state().project.room);
+    const north = allWalls(poly).find((w) => w.orientation === 'h' && w.position < 0)!;
+    state().nudgeWall(north.index, -0.5);
+    const anyDoor = state().project.room.walls.some((w) =>
+      (w.openings ?? []).some((o) => o.kind === 'door'),
+    );
+    expect(anyDoor).toBe(true);
+  });
+});
+
 describe('wall editor', () => {
   it('moves a wall, growing the room, and is undoable', () => {
     const before = state().project.room;

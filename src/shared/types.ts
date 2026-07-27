@@ -100,6 +100,25 @@ export interface PlacedItem {
   color?: string;
 }
 
+export type OpeningKind = 'door' | 'window';
+
+/**
+ * A door or window cut into a wall segment. Positioned along the wall by the
+ * distance of its centre from the wall's `from` endpoint.
+ */
+export interface Opening {
+  id: string;
+  kind: OpeningKind;
+  /** Metres along the wall (from `from`) to the opening's centre. */
+  offset: number;
+  /** Width of the opening along the wall, metres. */
+  width: number;
+  /** Height of the opening, metres. */
+  height: number;
+  /** Sill height above the floor, metres (0 for doors). */
+  sill: number;
+}
+
 export interface WallSegment {
   id: string;
   from: Vec2;
@@ -108,8 +127,8 @@ export interface WallSegment {
   thickness?: number;
   /** Unit normal pointing into the room (set for polygon-derived walls). */
   inward?: Vec2;
-  /** Seam for doors/windows (later milestone). */
-  openings?: unknown[];
+  /** Doors and windows cut into this wall. */
+  openings?: Opening[];
 }
 
 /** Which corner of the bounding rectangle a cut-out is anchored to. */

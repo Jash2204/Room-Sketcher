@@ -97,6 +97,15 @@ export const placedItemSchema = z.object({
     .optional(),
 });
 
+export const openingSchema = z.object({
+  id: z.string().min(1),
+  kind: z.enum(['door', 'window']),
+  offset: z.number().min(0).max(LIMITS.maxRoom),
+  width: z.number().min(0.2).max(LIMITS.maxRoom),
+  height: z.number().min(0.2).max(LIMITS.maxRoom),
+  sill: z.number().min(0).max(LIMITS.maxRoom),
+});
+
 export const wallSegmentSchema = z.object({
   id: z.string().min(1),
   from: vec2Schema,
@@ -104,7 +113,7 @@ export const wallSegmentSchema = z.object({
   height: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
   thickness: z.number().min(0).max(2).optional(),
   inward: vec2Schema.optional(),
-  openings: z.array(z.unknown()).optional(),
+  openings: z.array(openingSchema).optional(),
 });
 
 export const roomCornerSchema = z.enum(['nw', 'ne', 'sw', 'se']);

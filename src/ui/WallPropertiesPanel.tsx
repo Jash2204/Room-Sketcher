@@ -14,8 +14,9 @@ import {
   setWallPosition,
   unitToMetres,
   wallInfo,
+  wallLength,
 } from '@core/index';
-import type { Vec2 } from '@shared/types';
+import type { Opening, Vec2 } from '@shared/types';
 import { useScene } from '@ui/store';
 import { NumberField } from './NumberField';
 
@@ -161,6 +162,85 @@ function SelectedWall({ index }: { index: number }) {
           🗑 Remove jog
         </button>
       </div>
+
+      <OpeningsEditor index={index} />
     </div>
+  );
+}
+
+/** Doors & windows on the selected wall. */
+function OpeningsEditor({ index }: { index: number }) {
+  const wall = useScene((s) => s.project.room.walls[index]);
+  const units = useScene((s) => s.project.room.units);
+  if (!wall) return null;
+  const openings = wall.openings ?? [];
+  const length = wallLength(wall);
+
+  const numField = (
+    opening: Opening,
+    field: 'offset' | 'width' | 'height' | 'sill',
+    label: string,
+  ) => (
+    <NumberField
+      label={label}
+      value={units === 'ft-in' ? opening[field] : metresToUnit(opening[field], units)}
+      suffix={units === 'ft-in' ? '' : units}
+      step={units === 'mm' ? 10 : units === 'cm' ? 1 : 0.05}
+      format={(v) =>
+        units === 'ft-in' ? formatLength(v, 'ft-in') : v.toFixed(units === 'mm' ? 0 : 2)
+      }
+      parse={(t) => parseLength(t, units)}
+      onCommit={(v) =>
+        useScene.getState().updateOpening(index, opening.id, {
+          [field]: units === 'ft-in' ? v : unitToMetres(v, units),
+        })
+      }
+    />
+  );
+
+  return (
+    <>
+      <div className="prop-group-title" style={{ marginTop: 8 }}>
+        Doors &amp; windows
+      </div>
+      <div className="btn-row">
+        <button
+          onClick={() => useScene.getState().addOpening(index, 'door')}
+          title="Add a door to this wall"
+        >
+          + Door
+        </button>
+        <button
+          onClick={() => useScene.getState().addOpening(index, 'window')}
+          title="Add a window to this wall"
+        >
+          + Window
+        </button>
+      </div>
+      {openings.length === 0 ? (
+        <div className="wall-readout">
+          Wall length {formatLength(length, units)} · no openings yet
+        </div>
+      ) : (
+        openings.map((o) => (
+          <div key={o.id} className="opening-card">
+            <div className="opening-head">
+              <span>{o.kind === 'door' ? '🚪 Door' : '🪟 Window'}</span>
+              <button
+                className="mini danger"
+                onClick={() => useScene.getState().removeOpening(index, o.id)}
+                title="Remove"
+              >
+                ×
+              </button>
+            </div>
+            {numField(o, 'offset', 'Along')}
+            {numField(o, 'width', 'Width')}
+            {numField(o, 'height', 'Height')}
+            {o.kind === 'window' ? numField(o, 'sill', 'Sill') : null}
+          </div>
+        ))
+      )}
+    </>
   );
 }

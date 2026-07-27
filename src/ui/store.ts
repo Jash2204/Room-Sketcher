@@ -9,8 +9,11 @@ import type {
   CustomPreset,
   Dims,
   FurniturePreset,
+  Opening,
+  OpeningKind,
   PlacedItem,
   Project,
+  RoomConfig,
   RoomCut,
   Vec2,
   Vec3,
@@ -34,6 +37,10 @@ import {
   addNiche,
   removeNiche,
   wallInfo,
+  wallLength,
+  OPENING_DEFAULTS,
+  clampOpening,
+  canPlaceOpening,
   createProject,
   instantiatePreset,
   expandSelection,
@@ -127,6 +134,11 @@ interface SceneStore {
   nudgeWall: (index: number, delta: number) => void;
   addWallNiche: (index: number, direction: 'in' | 'out') => void;
   removeWallNiche: (index: number) => void;
+
+  // ── doors & windows ──
+  addOpening: (wallIndex: number, kind: OpeningKind) => void;
+  updateOpening: (wallIndex: number, openingId: string, patch: Partial<Opening>) => void;
+  removeOpening: (wallIndex: number, openingId: string) => void;
 
   select: (ids: string[], additive?: boolean) => void;
   clearSelection: () => void;
@@ -267,6 +279,50 @@ export const useScene = create<SceneStore>()((set, get) => ({
     }
     reshape(state, next, 'remove walls');
     set({ selectedWall: null });
+  },
+
+  addOpening: (wallIndex, kind) => {
+    const state = get();
+    const wall = state.project.room.walls[wallIndex];
+    if (!wall) return;
+    const length = wallLength(wall);
+    const def = OPENING_DEFAULTS[kind];
+    const existing = wall.openings ?? [];
+    // Try the centre first, then scan for a free slot along the wall.
+    let opening: Opening | null = null;
+    for (const offset of candidateOffsets(length, def.width, existing.length)) {
+      const trial: Opening = { id: crypto.randomUUID(), kind, offset, ...def };
+      if (canPlaceOpening(trial, existing, length, wall.height)) {
+        opening = clampOpening(trial, length, wall.height);
+        break;
+      }
+    }
+    if (!opening) {
+      state.toast('warn', `No free space on this wall for a ${kind}.`);
+      return;
+    }
+    state.exec(
+      makeOpeningsCommand(state.project, wallIndex, [...existing, opening], `add ${kind}`),
+    );
+  },
+
+  updateOpening: (wallIndex, openingId, patch) => {
+    const state = get();
+    const wall = state.project.room.walls[wallIndex];
+    if (!wall) return;
+    const length = wallLength(wall);
+    const next = (wall.openings ?? []).map((o) =>
+      o.id === openingId ? clampOpening({ ...o, ...patch }, length, wall.height) : o,
+    );
+    state.exec(makeOpeningsCommand(state.project, wallIndex, next, 'edit opening'));
+  },
+
+  removeOpening: (wallIndex, openingId) => {
+    const state = get();
+    const wall = state.project.room.walls[wallIndex];
+    if (!wall) return;
+    const next = (wall.openings ?? []).filter((o) => o.id !== openingId);
+    state.exec(makeOpeningsCommand(state.project, wallIndex, next, 'remove opening'));
   },
 
   select: (ids, additive = false) =>
@@ -681,6 +737,31 @@ function reshape(state: SceneStore, polygon: Vec2[], label: string): void {
     }
   }
   useScene.setState({ selectedWall: best });
+}
+
+/** Room command that replaces one wall's openings — undoable via the room op. */
+function makeOpeningsCommand(
+  project: Project,
+  wallIndex: number,
+  openings: Opening[],
+  label: string,
+): Command {
+  const before = project.room;
+  const walls = before.walls.map((w, i) =>
+    i === wallIndex ? { ...w, openings: openings.length > 0 ? openings : undefined } : w,
+  );
+  const after: RoomConfig = { ...before, walls };
+  return { label, ops: [{ kind: 'room', before, after }] };
+}
+
+/** Candidate centre offsets to try when auto-placing a new opening on a wall. */
+function candidateOffsets(length: number, width: number, existingCount: number): number[] {
+  const half = width / 2;
+  const offsets = [length / 2];
+  // Spread subsequent openings across the wall.
+  const slots = Math.max(2, existingCount + 2);
+  for (let i = 1; i <= slots; i++) offsets.push((length * i) / (slots + 1));
+  return offsets.map((o) => Math.min(Math.max(o, half), length - half));
 }
 
 /** Shallow diff of gesture-relevant keys between two project snapshots. */

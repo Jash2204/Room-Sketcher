@@ -5,9 +5,17 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { DoubleSide, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
+import { DoubleSide, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
 import { Grid } from '@react-three/drei';
-import { inwardNormal, wallLength } from '@core/index';
+import {
+  inwardNormal,
+  openingLeft,
+  openingRight,
+  resolvedOpenings,
+  wallLength,
+  wallPanels,
+} from '@core/index';
+import type { Opening } from '@shared/types';
 import { useScene } from '@ui/store';
 
 export function Room() {
@@ -72,46 +80,106 @@ export function Room() {
 function Wall({ wallId }: { wallId: string }) {
   const wall = useScene((s) => s.project.room.walls.find((w) => w.id === wallId));
   const wallColor = useScene((s) => s.project.room.wallColor ?? '#233a5e');
-  const meshRef = useRef<Mesh>(null);
+  const groupRef = useRef<Group>(null);
 
-  const placement = useMemo(() => {
+  const data = useMemo(() => {
     if (!wall) return null;
     const len = wallLength(wall);
     const normal = inwardNormal(wall);
-    const t = (wall.thickness ?? 0.1) / 2;
+    const t = wall.thickness ?? 0.1;
     // Centre the wall slab OUTSIDE the boundary line so its inner face is flush.
     const mid = {
-      x: (wall.from.x + wall.to.x) / 2 - normal.x * t,
-      z: (wall.from.z + wall.to.z) / 2 - normal.z * t,
+      x: (wall.from.x + wall.to.x) / 2 - normal.x * (t / 2),
+      z: (wall.from.z + wall.to.z) / 2 - normal.z * (t / 2),
     };
-    // Local +Z of the box (its long axis) must follow the segment direction.
+    // Group frame: local +Z runs along the wall (from → to), local +X = thickness.
     const angle = Math.atan2(wall.to.x - wall.from.x, wall.to.z - wall.from.z);
-    return { len, mid, angle, normal };
+    const openings = wall.openings ?? [];
+    return {
+      len,
+      mid,
+      angle,
+      normal,
+      thickness: t,
+      panels: wallPanels(len, wall.height, openings),
+      resolved: resolvedOpenings(len, wall.height, openings),
+    };
   }, [wall]);
 
   useFrame(({ camera }) => {
-    const mesh = meshRef.current;
-    if (!mesh || !placement || !wall) return;
-    // Camera on the outside of this wall → fade it out.
-    const toCam = {
-      x: camera.position.x - placement.mid.x,
-      z: camera.position.z - placement.mid.z,
-    };
-    const facing = toCam.x * placement.normal.x + toCam.z * placement.normal.z;
-    const material = mesh.material as MeshStandardMaterial;
-    const target = facing < 0 ? 0.04 : 0.85;
-    material.opacity += (target - material.opacity) * 0.25;
+    const group = groupRef.current;
+    if (!group || !data) return;
+    // Camera on the outside of this wall → fade the solid panels out.
+    const toCam = { x: camera.position.x - data.mid.x, z: camera.position.z - data.mid.z };
+    const facing = toCam.x * data.normal.x + toCam.z * data.normal.z;
+    const target = facing < 0 ? 0.05 : 0.9;
+    group.traverse((o) => {
+      const m = o as Mesh;
+      if (m.isMesh && m.userData.fade) {
+        const mat = m.material as MeshStandardMaterial;
+        mat.opacity += (target - mat.opacity) * 0.25;
+      }
+    });
   });
 
-  if (!wall || !placement) return null;
+  if (!wall || !data) return null;
+  const { len, mid, angle, thickness, panels, resolved } = data;
   return (
-    <mesh
-      ref={meshRef}
-      position={[placement.mid.x, wall.height / 2, placement.mid.z]}
-      rotation={[0, placement.angle, 0]}
-    >
-      <boxGeometry args={[wall.thickness ?? 0.1, wall.height, placement.len]} />
-      <meshStandardMaterial color={wallColor} transparent opacity={0.85} roughness={0.95} />
-    </mesh>
+    <group ref={groupRef} position={[mid.x, 0, mid.z]} rotation={[0, angle, 0]}>
+      {panels.map((p, i) => (
+        <mesh
+          key={i}
+          position={[0, (p.y0 + p.y1) / 2, (p.x0 + p.x1) / 2 - len / 2]}
+          userData={{ fade: true }}
+          receiveShadow
+        >
+          <boxGeometry args={[thickness, p.y1 - p.y0, p.x1 - p.x0]} />
+          <meshStandardMaterial color={wallColor} transparent opacity={0.9} roughness={0.95} />
+        </mesh>
+      ))}
+      {resolved.map((o) => (
+        <Opening3D key={o.id} opening={o} len={len} thickness={thickness} />
+      ))}
+    </group>
+  );
+}
+
+/** A window glass pane or a door leaf inside a wall opening (wall-local frame). */
+function Opening3D({
+  opening,
+  len,
+  thickness,
+}: {
+  opening: Opening;
+  len: number;
+  thickness: number;
+}) {
+  const cz = (openingLeft(opening) + openingRight(opening)) / 2 - len / 2;
+  const cy = opening.sill + opening.height / 2;
+  if (opening.kind === 'window') {
+    return (
+      <mesh position={[0, cy, cz]}>
+        <boxGeometry args={[thickness * 0.25, opening.height * 0.94, opening.width * 0.96]} />
+        <meshStandardMaterial
+          color="#bcd8ea"
+          transparent
+          opacity={0.32}
+          roughness={0.05}
+          metalness={0.1}
+        />
+      </mesh>
+    );
+  }
+  return (
+    <group position={[0, cy, cz]}>
+      <mesh castShadow>
+        <boxGeometry args={[thickness * 0.35, opening.height * 0.98, opening.width * 0.92]} />
+        <meshStandardMaterial color="#7a5433" roughness={0.7} />
+      </mesh>
+      <mesh position={[thickness * 0.22, 0, opening.width * 0.3]}>
+        <sphereGeometry args={[0.03, 10, 10]} />
+        <meshStandardMaterial color="#c9b37e" metalness={0.7} roughness={0.3} />
+      </mesh>
+    </group>
   );
 }
