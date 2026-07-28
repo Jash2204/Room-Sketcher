@@ -6,7 +6,7 @@
 import puppeteer from 'puppeteer-core';
 
 const OUT = process.argv[2] ?? 'plan';
-const TEMPLATE = process.argv[3] ?? "Jash's Room (measured)";
+const TEMPLATE = process.argv[3] ?? 'Studio (measured)';
 const URL = 'http://localhost:5173';
 
 const browser = await puppeteer.launch({

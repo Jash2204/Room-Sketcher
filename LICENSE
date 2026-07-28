@@ -1,0 +1,109 @@
+RoomSketcher Personal-Use License
+Version 1.0
+
+Copyright (c) 2026 [COPYRIGHT HOLDER]. All rights reserved.
+
+This is a source-available license, NOT an open-source license. It grants
+rights for personal, non-commercial use only. Please read it carefully.
+
+
+1. DEFINITIONS
+
+  "Software" means the RoomSketcher source code, assets, and documentation in
+  this repository, and any copies or modifications of them.
+
+  "The Author" means the copyright holder named above.
+
+  "Personal Use" means use by a natural person, acting in their individual
+  capacity, for private, non-commercial purposes (for example: planning the
+  layout of your own home, learning, or personal experimentation).
+
+  "Commercial or Business Use" means any use by, for, or on behalf of a
+  business, company, partnership, non-profit, government body, or other
+  organisation, or any use that is primarily intended for or directed toward
+  commercial advantage or monetary compensation. This includes, without
+  limitation, using the Software to provide a paid or free service to clients
+  or customers, using it in the course of employment or contracting, using it
+  internally to run or support an organisation, and selling, licensing, or
+  hosting the Software or a derivative of it.
+
+
+2. GRANT OF LICENSE
+
+  Subject to the terms below, the Author grants you a worldwide, royalty-free,
+  non-exclusive, non-transferable license to:
+
+    (a) use and run the Software for Personal Use;
+    (b) copy the Software for Personal Use; and
+    (c) modify the Software and use your modifications for Personal Use.
+
+
+3. RESTRICTIONS
+
+  You may NOT, without a separate written commercial license from the Author:
+
+    (a) engage in any Commercial or Business Use of the Software;
+    (b) sell, rent, lease, sublicense, or otherwise distribute the Software or
+        any derivative of it for a fee or other commercial consideration;
+    (c) offer the Software or a derivative of it, in whole or in part, as a
+        hosted or managed service (e.g. "software as a service");
+    (d) remove or alter this license, the copyright notice, or any attribution
+        contained in the Software.
+
+
+4. REDISTRIBUTION FOR PERSONAL USE
+
+  You may share unmodified or modified copies of the Software with other
+  individuals for their Personal Use, provided that:
+
+    (a) you do so free of charge;
+    (b) you include this LICENSE file and the copyright notice unchanged; and
+    (c) the recipient agrees to be bound by this license.
+
+
+5. THIRD-PARTY COMPONENTS
+
+  The Software depends on third-party open-source packages (listed in
+  package.json), each licensed under its own terms. This license does not
+  modify or supersede those terms; your use of those components is governed by
+  their respective licenses.
+
+
+6. COMMERCIAL LICENSING
+
+  If you wish to use the Software for any Commercial or Business Use, you must
+  obtain a separate written license from the Author. Contact the Author (for
+  example, via the repository's issue tracker or the contact details in the
+  repository) to arrange one.
+
+
+7. RESERVATION OF RIGHTS
+
+  All rights not expressly granted in this license are reserved by the Author.
+  This license does not grant you any rights to the Author's trademarks,
+  service marks, or trade names.
+
+
+8. TERMINATION
+
+  This license terminates automatically if you breach any of its terms. On
+  termination you must stop using the Software and destroy all copies in your
+  possession or control. Sections 8, 9, and 10 survive termination.
+
+
+9. DISCLAIMER OF WARRANTY
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. THE MEASUREMENTS,
+  CLEARANCES, AND OTHER OUTPUTS OF THE SOFTWARE ARE FOR PLANNING GUIDANCE ONLY
+  AND MAY BE INACCURATE; DO NOT RELY ON THEM FOR CONSTRUCTION, PURCHASING, OR
+  ANY DECISION WHERE ERRORS COULD CAUSE LOSS OR HARM.
+
+
+10. LIMITATION OF LIABILITY
+
+  TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE
+  AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN
+  ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN
+  CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

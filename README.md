@@ -1,26 +1,35 @@
 # RoomSketcher — 3D Room & Furniture Planner
 
-A web-based room planner: set room dimensions, drag furniture from a catalogue,
-arrange it in 3D with real-world measurements, and adjust every item's size,
-rotation, and position — with collision detection, ergonomic clearance
-validation, surface stacking, wall mounting, and local-first persistence.
+A browser-based room planner. Draw one or more rooms to real-world
+measurements, cut doors and windows into the walls, drag furniture from a
+catalogue of 60+ pieces, and arrange everything in 3D — with collision
+detection, ergonomic clearance checks, surface stacking, wall mounting, undo/
+redo, and local-first autosave. Runs entirely in the browser; no account, no
+server, nothing leaves your machine.
 
-Built as a production rewrite of a single-file prototype, with a rigorous,
-framework-agnostic core engine.
+Built on a rigorous, framework-agnostic core engine: all geometry, validation,
+and history live in pure TypeScript, unit-tested without a browser or GPU, with
+a thin react-three-fiber layer rendering on top.
+
+> ⚠️ **License:** RoomSketcher is free for **personal, non-commercial use only**.
+> Use by or for a business/organisation is not permitted. See [LICENSE](LICENSE).
 
 ## Running it
+
+Requires [Node.js](https://nodejs.org) 20.19+ (or 22.12+). No backend needed —
+the app is fully local-first (IndexedDB autosave).
 
 ```bash
 npm install
 npm run dev        # → http://localhost:5173  (Windows: double-click start.bat)
-npm test           # 106 unit + integration tests (Vitest)
+npm test           # 170+ unit + integration tests (Vitest)
 npm run lint       # ESLint (includes the /core purity rule)
 npm run typecheck  # TypeScript strict
 npm run build      # production build
 ```
 
-Node ≥ 20.19 required. No backend needed — the app is fully local-first
-(IndexedDB autosave).
+On Windows you can simply double-click **`start.bat`**, which installs
+dependencies on first run, starts the dev server, and opens the app.
 
 ## Architecture
 
@@ -46,15 +55,13 @@ before applying) executed through a `CommandHistory`. Continuous gestures
 (gizmo drags, scrubs) mutate transient state and coalesce into exactly one
 command at gesture end — one gesture = one undo step.
 
-**Backend seam (milestone 6, not yet implemented):** `src/core/services.ts`
+**Backend seam (interfaces only, not implemented):** `src/core/services.ts`
 defines `ProjectRepository`, `CustomPresetRepository`, `AuthService`, and
 `AssetStore`. The app runs against the IndexedDB implementations in
-`src/persistence`; a cloud backend implements the same interfaces later
+`src/persistence`; a cloud backend could implement the same interfaces later
 without touching core, engine, or UI.
 
-## Feature status
-
-Implemented and tested:
+## Features
 
 - **Multiple rooms**: a project holds any number of rooms laid out in a shared
   world (each room has its own dimensions, walls, doors/windows, and furniture).
@@ -112,7 +119,7 @@ Implemented and tested:
 - Surface stacking (`supportId`): cycle-proof, dependants move with and drop on
   delete; wall mounting: flush snap, slide along walls, height-off-floor
 - Clearance validation with overlays — defaults cited from Panero & Zelnik,
-  *Human Dimension & Interior Space* (1979)
+  _Human Dimension & Interior Space_ (1979)
 - Align / distribute / align-to-wall, group/ungroup, lock, duplicate,
   copy/paste (cross-project via localStorage)
 - Undo/redo command history with gesture coalescing (Ctrl+Z / Ctrl+Shift+Z)
@@ -126,31 +133,44 @@ Implemented and tested:
   validated import path, shopping-list/BOM view + CSV export
 - Live room stats (floor area, occupied, % free)
 
-Deferred (seams exist): cloud backend + auth (milestone 6), GLTF assets,
-GLB/PNG/PDF export, doors/windows (`WallSegment.openings`), free-form polygon
-editing (corner cut-outs cover L/staircase rooms today), walkthrough camera,
-marquee select, mobile UX. Performance hardening for 100+ items (instancing, on-demand
-rendering) is milestone 7; the parametric scene is light enough that current
-Chrome handles typical room sizes comfortably.
+**Not yet built (the seams exist):** cloud backend + accounts, GLTF art assets,
+GLB/PNG/PDF export, free-form (non-rectilinear) polygon editing, a first-person
+walkthrough camera, marquee select, and a mobile/touch UI. Performance
+hardening for 100+ items (instancing, on-demand rendering) is a future step;
+the parametric scene is light enough that current desktop browsers handle
+typical room sizes comfortably.
 
 ## Testing
 
+170+ tests run in Node (no browser or GPU needed) thanks to the pure `/core`
+boundary:
+
 - `src/core/*.test.ts` — rotation round-trips, unit conversion (incl. ft-in
-  parsing), OBB SAT, rotated snap-to-floor, wall snapping, stacking + cycle
-  prevention, clearance math, command history + coalescing, serialization
-  determinism + v0 migration + repair-with-warnings
-- `src/ui/store.test.ts` — the critical flow end-to-end at state level:
+  parsing), OBB SAT collision, rotated snap-to-floor, wall snapping, surface
+  stacking + cycle prevention, clearance math, wall editing, door/window panel
+  decomposition, command history + gesture coalescing, and serialization
+  determinism + schema migration + repair-with-warnings
+- `src/ui/store.test.ts` — the critical flows end-to-end at state level:
   place → gesture-move → edit dims → save → reload → **deep-equal scene**;
-  block-mode gesture revert; grouping; room resize re-flushing wall items
-- `src/catalogue/templates.test.ts` — every template imports cleanly through
-  the validated path
-- `scripts/visual-check.mjs` / `scripts/closeup-check.mjs` — headless-Chrome
-  smoke tests (via `puppeteer-core` + your installed Chrome; override the
-  binary with the `CHROME` env var): load the furnished template, screenshot
-  the 3D and 2D views, click-select the sofa, and frame it
+  block-mode gesture revert; grouping; room resize; per-item recolour/rename;
+  doors/windows; and multiple rooms (add / switch / remove+undo / duplicate)
+- `src/catalogue/*.test.ts` — catalogue integrity and every template imports
+  cleanly through the validated path
+- `scripts/*.mjs` — optional headless-Chrome smoke tests (via `puppeteer-core`
+  and your installed Chrome; override the binary with the `CHROME` env var)
+  that screenshot the 2D/3D views for furniture, the wall editor, doors/windows,
+  and multiple rooms
 
-## Version pins (verified compatible at install time)
+## Tech stack
 
-react 19.2.7 · three 0.185.1 · @react-three/fiber 9.6.1 (requires React ≥19)
-· @react-three/drei 10.7.7 (requires r3f 9) · zustand 5.0.14 · zod 4.4.3 ·
-idb 8.0.3 · TypeScript 6.0.3 · Vite 8.1.5 · Vitest 4.1.10
+React 19 + TypeScript (strict) · three.js via react-three-fiber + drei ·
+Zustand · Zod (runtime validation) · IndexedDB (idb) · Vite · Vitest · ESLint +
+Prettier. Exact, verified-compatible versions are pinned in `package.json`.
+
+## License
+
+**Personal, non-commercial use only.** You may use, copy, and modify
+RoomSketcher for your own personal, non-commercial purposes. Use by or on behalf
+of any business, company, or other organisation — including internal business
+use — is **not permitted** without a separate written license. See the full
+terms in [LICENSE](LICENSE).

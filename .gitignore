@@ -1,5 +1,21 @@
-node_modules
-dist
+# Dependencies & build output
+node_modules/
+dist/
+dist-ssr/
 *.tsbuildinfo
-.DS_Store
+
+# Local env & editor files
 *.local
+.env
+.env.*
+.vscode/
+.idea/
+
+# OS cruft
+.DS_Store
+Thumbs.db
+
+# Generated screenshots from the headless-check scripts
+*-2d.png
+*-3d.png
+*-sofa.png

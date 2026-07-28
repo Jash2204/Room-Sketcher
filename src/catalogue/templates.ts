@@ -141,26 +141,18 @@ function buildTemplates(): RoomTemplate[] {
       description: 'Desk with lamp, shelving, reading corner',
       json: buildHomeOffice(),
     },
-    // From the measured floor plans ("room measurements.pdf"), cm → m.
-    // Door/window positions become wall openings in a later milestone.
+    // Example measured floor plans (cm → m) showing non-rectangular rooms.
     {
-      id: 'main-bedroom-plan',
-      name: 'Main Bedroom (measured)',
+      id: 'l-room-plan',
+      name: 'L-shaped Room (measured)',
       description: 'L-shape: 2.86 × 4.26 m with a 0.61 × 2.13 m corner notch',
-      json: project('Main Bedroom', 2.86, 4.26, 2.5, [], [cut('ne', 0.61, 2.13)]),
+      json: project('L-shaped Room', 2.86, 4.26, 2.5, [], [cut('ne', 0.61, 2.13)]),
     },
     {
-      id: 'jash-room-plan',
-      name: "Jash's Room (measured)",
+      id: 'studio-plan',
+      name: 'Studio (measured)',
       description: 'Staircase shape: storage closet + entry step cut from one corner',
-      json: project(
-        "Jash's Room",
-        2.86,
-        4.26,
-        2.5,
-        [],
-        [cut('nw', 1.27, 1.03), cut('nw', 0.51, 2.13)],
-      ),
+      json: project('Studio', 2.86, 4.26, 2.5, [], [cut('nw', 1.27, 1.03), cut('nw', 0.51, 2.13)]),
     },
   ];
 }

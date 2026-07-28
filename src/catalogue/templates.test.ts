@@ -29,16 +29,16 @@ describe('room starter templates', () => {
   });
 
   it('the measured rooms carry non-rectangular floor plans', () => {
-    const bedroom = getTemplates().find((t) => t.id === 'main-bedroom-plan')!;
-    const jash = getTemplates().find((t) => t.id === 'jash-room-plan')!;
-    const bedroomResult = loadTemplate(bedroom);
-    const jashResult = loadTemplate(jash);
-    expect(bedroomResult.ok && jashResult.ok).toBe(true);
-    if (!bedroomResult.ok || !jashResult.ok) return;
-    expect(bedroomResult.project.rooms[0]!.floorPlan).toHaveLength(6); // L-shape
-    expect(jashResult.project.rooms[0]!.floorPlan).toHaveLength(8); // staircase
-    expect(bedroomResult.project.rooms[0]!.walls).toHaveLength(6);
-    expect(jashResult.project.rooms[0]!.walls).toHaveLength(8);
+    const lShaped = getTemplates().find((t) => t.id === 'l-room-plan')!;
+    const studio = getTemplates().find((t) => t.id === 'studio-plan')!;
+    const lResult = loadTemplate(lShaped);
+    const studioResult = loadTemplate(studio);
+    expect(lResult.ok && studioResult.ok).toBe(true);
+    if (!lResult.ok || !studioResult.ok) return;
+    expect(lResult.project.rooms[0]!.floorPlan).toHaveLength(6); // L-shape
+    expect(studioResult.project.rooms[0]!.floorPlan).toHaveLength(8); // staircase
+    expect(lResult.project.rooms[0]!.walls).toHaveLength(6);
+    expect(studioResult.project.rooms[0]!.walls).toHaveLength(8);
   });
 
   it('template preset references all exist in the catalogue', () => {

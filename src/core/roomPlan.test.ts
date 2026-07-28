@@ -24,8 +24,8 @@ const cut = (corner: RoomCut['corner'], width: number, depth: number, id = 'c'):
 
 /** The measured main bedroom: 2.86 × 4.26 m, NE notch 0.61 × 2.13 m. */
 const bedroomCuts = [cut('ne', 0.61, 2.13)];
-/** The measured Jash room: two NW cuts (closet 1.27 × 1.03 + step 0.51 × 2.13). */
-const jashCuts = [cut('nw', 1.27, 1.03, 'a'), cut('nw', 0.51, 2.13, 'b')];
+/** A measured studio: two NW cuts (closet 1.27 × 1.03 + step 0.51 × 2.13). */
+const studioCuts = [cut('nw', 1.27, 1.03, 'a'), cut('nw', 0.51, 2.13, 'b')];
 
 describe('polygonFromCuts', () => {
   it('returns null for a plain rectangle', () => {
@@ -56,7 +56,7 @@ describe('polygonFromCuts', () => {
   });
 
   it('unions two overlapping corner cuts into a staircase (8 vertices)', () => {
-    const poly = polygonFromCuts(2.86, 4.26, jashCuts)!;
+    const poly = polygonFromCuts(2.86, 4.26, studioCuts)!;
     expect(poly).toHaveLength(8);
     expect(polygonArea(poly)).toBeCloseTo(2.86 * 4.26 - 1.27 * 1.03 - 0.51 * 2.13 + 0.51 * 1.03, 9);
   });
