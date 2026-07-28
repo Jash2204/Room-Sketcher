@@ -48,10 +48,20 @@ function project(
   cuts: RoomCut[] = [],
 ): string {
   const base = createProject(name, { width: w, depth: d, height: h });
+  const first = base.rooms[0]!;
+  const room =
+    cuts.length > 0
+      ? {
+          ...buildRoomConfig(w, d, h, 'm', cuts),
+          id: first.id,
+          name: first.name,
+          origin: first.origin,
+        }
+      : first;
   const p: Project = {
     ...base,
-    room: cuts.length > 0 ? buildRoomConfig(w, d, h, 'm', cuts) : base.room,
-    items,
+    rooms: [room],
+    items: items.map((i) => ({ ...i, roomId: first.id })),
   };
   return serializeProject(p);
 }

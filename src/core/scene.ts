@@ -26,21 +26,69 @@ export type IdGenerator = () => string;
 
 export const defaultIdGenerator: IdGenerator = () => crypto.randomUUID();
 
+export function createRoom(
+  name: string,
+  spec?: Partial<Pick<RoomConfig, 'width' | 'depth' | 'height' | 'units'>>,
+  origin: Vec2 = { x: 0, z: 0 },
+  genId: IdGenerator = defaultIdGenerator,
+): RoomConfig {
+  const base = makeRectRoom(
+    spec?.width ?? 5,
+    spec?.depth ?? 4,
+    spec?.height ?? 2.8,
+    spec?.units ?? 'm',
+  );
+  return { ...base, id: genId(), name, origin };
+}
+
 export function createProject(
   name: string,
   room?: Partial<Pick<RoomConfig, 'width' | 'depth' | 'height' | 'units'>>,
   now = new Date().toISOString(),
   genId: IdGenerator = defaultIdGenerator,
 ): Project {
+  const first = createRoom('Room 1', room, { x: 0, z: 0 }, genId);
   return {
     id: genId(),
     name,
-    room: makeRectRoom(room?.width ?? 5, room?.depth ?? 4, room?.height ?? 2.8, room?.units ?? 'm'),
+    rooms: [first],
+    activeRoomId: first.id,
     items: [],
     createdAt: now,
     updatedAt: now,
     schemaVersion: SCHEMA_VERSION,
   };
+}
+
+/** The room that furniture/wall edits target. */
+export function activeRoom(project: Project): RoomConfig {
+  return project.rooms.find((r) => r.id === project.activeRoomId) ?? project.rooms[0]!;
+}
+
+/** Items belonging to a given room (their positions are that room's local frame). */
+export function roomItems(project: Project, roomId: string): PlacedItem[] {
+  return project.items.filter((i) => (i.roomId ?? project.rooms[0]?.id) === roomId);
+}
+
+/** Bounding box of all rooms in world space (for camera bounds / new-room placement). */
+export function projectBounds(project: Project): {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+} {
+  let minX = Infinity,
+    maxX = -Infinity,
+    minZ = Infinity,
+    maxZ = -Infinity;
+  for (const r of project.rooms) {
+    minX = Math.min(minX, r.origin.x - r.width / 2);
+    maxX = Math.max(maxX, r.origin.x + r.width / 2);
+    minZ = Math.min(minZ, r.origin.z - r.depth / 2);
+    maxZ = Math.max(maxZ, r.origin.z + r.depth / 2);
+  }
+  if (!Number.isFinite(minX)) return { minX: -2.5, maxX: 2.5, minZ: -2, maxZ: 2 };
+  return { minX, maxX, minZ, maxZ };
 }
 
 /** Instantiate a preset as a PlacedItem at a floor position (centre-XZ). */
@@ -141,60 +189,58 @@ export function makeRoomCommand(
   project: Project,
   next: { width?: number; depth?: number; height?: number; cuts?: RoomCut[] },
 ): Command {
-  const width = clampRoomDimension(next.width ?? project.room.width, project.room.width);
-  const depth = clampRoomDimension(next.depth ?? project.room.depth, project.room.depth);
-  const height = clampRoomDimension(next.height ?? project.room.height, project.room.height);
-  const cuts = next.cuts ?? project.room.cuts ?? [];
-  const rebuilt = buildRoomConfig(width, depth, height, project.room.units, cuts, {
-    ...(project.room.floorColor !== undefined ? { floorColor: project.room.floorColor } : {}),
-    ...(project.room.wallColor !== undefined ? { wallColor: project.room.wallColor } : {}),
-  });
-  const after: RoomConfig = { ...rebuilt, walls: carryOpenings(project.room.walls, rebuilt.walls) };
-  const ops: Command['ops'] = [{ kind: 'room', before: project.room, after }];
-  const patches: ItemPatch[] = [];
-  for (const item of project.items) {
-    if (!item.mountWallId) continue;
-    const wall = after.walls.find((w) => w.id === item.mountWallId);
-    if (!wall) continue;
-    const placement = snapToWallPlacement(item.dims, item.mountHeight ?? 0, wall, {
-      x: item.position.x,
-      z: item.position.z,
-    });
-    const patch: Partial<PlacedItem> = {
-      position: placement.position,
-      rotationEuler: { x: 0, y: placement.yaw, z: 0 },
-    };
-    patches.push({ id: item.instanceId, before: captureBefore(item, patch), after: patch });
-  }
-  if (patches.length > 0) ops.push({ kind: 'update', patches });
-  return { label, ops };
+  const room = activeRoom(project);
+  const width = clampRoomDimension(next.width ?? room.width, room.width);
+  const depth = clampRoomDimension(next.depth ?? room.depth, room.depth);
+  const height = clampRoomDimension(next.height ?? room.height, room.height);
+  const cuts = next.cuts ?? room.cuts ?? [];
+  const rebuilt = buildRoomConfig(width, depth, height, room.units, cuts, roomAppearance(room));
+  const after = withIdentity(room, { ...rebuilt, walls: carryOpenings(room.walls, rebuilt.walls) });
+  return roomOpWithReflush(label, project, room, after, true);
 }
 
-/**
- * Reshape the room from a user-edited wall polygon (wall editor). Produces a
- * custom room (polygon authoritative, cuts cleared) and re-flushes every
- * wall-mounted item to its NEAREST wall in the new layout — wall ids are
- * positional, so a wall added/removed elsewhere would otherwise orphan the
- * mount. One undoable command.
- */
 export function makeReshapeCommand(
   label: string,
   project: Project,
   polygon: Vec2[],
 ): Command | null {
+  const room = activeRoom(project);
   const validated = validateRoomPolygon(polygon);
   if (!validated) return null;
-  const rebuilt = buildCustomRoom(validated, project.room.height, project.room.units, {
-    ...(project.room.floorColor !== undefined ? { floorColor: project.room.floorColor } : {}),
-    ...(project.room.wallColor !== undefined ? { wallColor: project.room.wallColor } : {}),
-  });
-  // Preserve doors/windows across the reshape by nearest-wall matching.
-  const after: RoomConfig = { ...rebuilt, walls: carryOpenings(project.room.walls, rebuilt.walls) };
-  const ops: Command['ops'] = [{ kind: 'room', before: project.room, after }];
+  const rebuilt = buildCustomRoom(validated, room.height, room.units, roomAppearance(room));
+  const after = withIdentity(room, { ...rebuilt, walls: carryOpenings(room.walls, rebuilt.walls) });
+  return roomOpWithReflush(label, project, room, after, false);
+}
+
+function roomAppearance(room: RoomConfig): Pick<RoomConfig, 'floorColor' | 'wallColor'> {
+  return {
+    ...(room.floorColor !== undefined ? { floorColor: room.floorColor } : {}),
+    ...(room.wallColor !== undefined ? { wallColor: room.wallColor } : {}),
+  };
+}
+
+/** Re-stamp a rebuilt room's config with the source room's identity. */
+function withIdentity(room: RoomConfig, rebuilt: RoomConfig): RoomConfig {
+  return { ...rebuilt, id: room.id, name: room.name, origin: room.origin };
+}
+
+/**
+ * Emit a room op for `before → after` and re-flush that room's wall-mounted
+ * items to a wall (by id when preserved, else nearest). One command.
+ */
+function roomOpWithReflush(
+  label: string,
+  project: Project,
+  before: RoomConfig,
+  after: RoomConfig,
+  matchById: boolean,
+): Command {
+  const ops: Command['ops'] = [{ kind: 'room', roomId: before.id, before, after }];
   const patches: ItemPatch[] = [];
-  for (const item of project.items) {
+  for (const item of roomItems(project, before.id)) {
     if (!item.mountWallId) continue;
-    const wall = nearestWall(after.walls, { x: item.position.x, z: item.position.z });
+    const byId = matchById ? after.walls.find((w) => w.id === item.mountWallId) : undefined;
+    const wall = byId ?? nearestWall(after.walls, { x: item.position.x, z: item.position.z });
     if (!wall) continue;
     const placement = snapToWallPlacement(item.dims, item.mountHeight ?? 0, wall, {
       x: item.position.x,
@@ -209,6 +255,101 @@ export function makeReshapeCommand(
   }
   if (patches.length > 0) ops.push({ kind: 'update', patches });
   return { label, ops };
+}
+
+/**
+ * Room lifecycle: add a new room to the project (placed to the right of the
+ * existing rooms in world space) and make it active.
+ */
+export function makeAddRoomCommand(
+  label: string,
+  project: Project,
+  spec?: Partial<Pick<RoomConfig, 'width' | 'depth' | 'height' | 'units'>>,
+  genId: IdGenerator = defaultIdGenerator,
+): { command: Command; roomId: string } {
+  const bounds = projectBounds(project);
+  const width = spec?.width ?? 5;
+  const origin: Vec2 = { x: bounds.maxX + 1 + width / 2, z: 0 };
+  const units = spec?.units ?? activeRoom(project).units;
+  const room = createRoom(`Room ${project.rooms.length + 1}`, { ...spec, units }, origin, genId);
+  return {
+    command: {
+      label,
+      ops: [{ kind: 'add-room', room, activeBefore: project.activeRoomId, activeAfter: room.id }],
+    },
+    roomId: room.id,
+  };
+}
+
+/** Duplicate a room (its config + its furniture), placed alongside, made active. */
+export function makeDuplicateRoomCommand(
+  label: string,
+  project: Project,
+  roomId: string,
+  genId: IdGenerator = defaultIdGenerator,
+): { command: Command; roomId: string } | null {
+  const source = project.rooms.find((r) => r.id === roomId);
+  if (!source) return null;
+  const bounds = projectBounds(project);
+  const newId = genId();
+  const clone: RoomConfig = {
+    ...structuredClone(source),
+    id: newId,
+    name: `${source.name} copy`,
+    origin: { x: bounds.maxX + 1 + source.width / 2, z: 0 },
+  };
+  const items = roomItems(project, roomId).map((i) => ({
+    ...structuredClone(i),
+    instanceId: genId(),
+    roomId: newId,
+  }));
+  return {
+    command: {
+      label,
+      ops: [
+        { kind: 'add-room', room: clone, activeBefore: project.activeRoomId, activeAfter: newId },
+        ...(items.length > 0 ? [{ kind: 'add' as const, items }] : []),
+      ],
+    },
+    roomId: newId,
+  };
+}
+
+/** Remove a room and all its furniture. Refuses to remove the last room. */
+export function makeRemoveRoomCommand(
+  label: string,
+  project: Project,
+  roomId: string,
+): Command | null {
+  if (project.rooms.length <= 1) return null;
+  const room = project.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const nextActive = (project.rooms.find((r) => r.id !== roomId) ?? project.rooms[0]!).id;
+  const items = roomItems(project, roomId);
+  const ops: Command['ops'] = [];
+  if (items.length > 0) ops.push({ kind: 'remove', items: items.map((i) => ({ ...i })) });
+  ops.push({
+    kind: 'remove-room',
+    room,
+    activeBefore: project.activeRoomId,
+    activeAfter: nextActive,
+  });
+  return { label, ops };
+}
+
+/** Rename a room (a room op on its config). */
+export function makeRenameRoomCommand(
+  label: string,
+  project: Project,
+  roomId: string,
+  name: string,
+): Command | null {
+  const room = project.rooms.find((r) => r.id === roomId);
+  if (!room || !name.trim() || name === room.name) return null;
+  return {
+    label,
+    ops: [{ kind: 'room', roomId, before: room, after: { ...room, name: name.trim() } }],
+  };
 }
 
 export function makeGroupCommand(

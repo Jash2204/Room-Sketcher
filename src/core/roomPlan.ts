@@ -14,7 +14,7 @@
  * rectangle, north = −z), counter-clockwise seen from above (+y).
  */
 import type { RoomConfig, RoomCut, Vec2, WallSegment } from '@shared/types';
-import { DEFAULT_WALL_THICKNESS, wallsForRect } from './walls';
+import { DEFAULT_WALL_THICKNESS, ROOM_IDENTITY_DEFAULT, wallsForRect } from './walls';
 
 const EPS = 1e-9;
 
@@ -290,6 +290,8 @@ export function buildRoomConfig(
   const clean = sanitizeCuts(width, depth, cuts);
   const polygon = polygonFromCuts(width, depth, clean);
   const base: RoomConfig = {
+    ...ROOM_IDENTITY_DEFAULT,
+    origin: { x: 0, z: 0 },
     width,
     depth,
     height,
@@ -322,6 +324,8 @@ export function buildCustomRoom(
   const isRect =
     merged.length === 4 && Math.abs(polygonArea(merged) - bbox.width * bbox.depth) < 1e-6;
   const base: RoomConfig = {
+    ...ROOM_IDENTITY_DEFAULT,
+    origin: { x: 0, z: 0 },
     width: bbox.width,
     depth: bbox.depth,
     height,

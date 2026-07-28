@@ -5,6 +5,8 @@
 import { Raycaster, Vector2, Plane, Vector3 } from 'three';
 import type { FurniturePreset, PlacedItem, Project, Vec3 } from '@shared/types';
 import {
+  activeRoom,
+  roomItems,
   instantiatePreset,
   restingY,
   topSurfaceY,
@@ -44,9 +46,11 @@ export function computeGhost(
   options: SceneOptions,
 ): GhostState {
   const dims = preset.defaultDims;
+  const room = activeRoom(project);
+  const items = roomItems(project, room.id);
 
   if (preset.mount === 'wall') {
-    const wall = nearestWall(project.room.walls, point);
+    const wall = nearestWall(room.walls, point);
     if (!wall) {
       return {
         presetId: preset.id,
@@ -62,8 +66,8 @@ export function computeGhost(
     probe.mountHeight = mountHeight;
     const validity = validatePlacement(
       probe,
-      project.items,
-      project.room,
+      items,
+      room,
       {
         checkCollisions: options.collisionMode !== 'off',
         checkRoom: false, // flush to a wall by construction
@@ -82,22 +86,22 @@ export function computeGhost(
   const x = snapValue(point.x, options.gridSnap);
   const z = snapValue(point.z, options.gridSnap);
 
-  const support = findSupportAt({ x, z }, null, project.items, resolvePreset);
+  const support = findSupportAt({ x, z }, null, items, resolvePreset);
   const supportTop = support ? topSurfaceY(support) : 0;
   const y = restingY(dims, { x: 0, y: 0, z: 0 }, supportTop);
   let position: Vec3 = { x, y, z };
 
   const probe = makeProbe(preset, position, 0);
   if (options.keepInRoom && !support) {
-    position = clampToRoom(probe, project.room, position);
+    position = clampToRoom(probe, room, position);
     probe.position = position;
   }
   if (support) probe.supportId = support.instanceId;
 
   const validity = validatePlacement(
     probe,
-    project.items,
-    project.room,
+    items,
+    room,
     {
       checkCollisions: options.collisionMode !== 'off',
       checkRoom: options.keepInRoom,

@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Category, CustomPreset, FurniturePreset, RoomCorner, RoomCut } from '@shared/types';
-import { formatLength, metresToUnit, parseLength, unitToMetres } from '@core/index';
+import { activeRoom, formatLength, metresToUnit, parseLength, unitToMetres } from '@core/index';
 import { CATEGORY_LABELS, CATEGORY_ORDER } from '@catalogue/presets';
 import { useScene } from '@ui/store';
 import { saveCustomPreset, deleteCustomPreset } from '@persistence/local';
@@ -91,7 +91,7 @@ export function CataloguePanel() {
 }
 
 function CatalogueItem({ preset }: { preset: FurniturePreset }) {
-  const units = useScene((s) => s.project.room.units);
+  const units = useScene((s) => activeRoom(s.project).units);
   const custom = 'custom' in preset && (preset as CustomPreset).custom;
   const { w, d, h } = preset.defaultDims;
 
@@ -155,7 +155,7 @@ function CatalogueItem({ preset }: { preset: FurniturePreset }) {
 }
 
 function RoomSection() {
-  const room = useScene((s) => s.project.room);
+  const room = useScene((s) => activeRoom(s.project));
   const setRoom = useScene((s) => s.setRoom);
   const setRoomAppearance = useScene((s) => s.setRoomAppearance);
   const units = room.units;
@@ -218,7 +218,7 @@ const CORNER_LABELS: Record<RoomCorner, string> = {
  * they union into staircase shapes.
  */
 function CutOutEditor() {
-  const room = useScene((s) => s.project.room);
+  const room = useScene((s) => activeRoom(s.project));
   const setRoom = useScene((s) => s.setRoom);
   const setEditorMode = useScene((s) => s.setEditorMode);
   const units = room.units;

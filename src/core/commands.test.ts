@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { CommandHistory, makeUpdateCommand, applyCommand } from './commands';
-import { makeAddCommand, makeRemoveCommand, makeDuplicateCommand, makeRoomCommand } from './scene';
+import {
+  makeAddCommand,
+  makeRemoveCommand,
+  makeDuplicateCommand,
+  makeRoomCommand,
+  activeRoom,
+} from './scene';
 import { makeItem, makeProject, resetTestIds, testId } from './fixtures';
 
 beforeEach(resetTestIds);
@@ -155,19 +161,24 @@ describe('room resize command', () => {
     let project = makeProject([tv]); // room 6×6 → wall-n at z=-3... but fixture room is 6×6
     const history = new CommandHistory();
     project = history.execute(project, makeRoomCommand('resize', project, { depth: 8 }));
-    expect(project.room.depth).toBe(8);
-    expect(project.room.walls.map((w) => w.id)).toEqual(['wall-n', 'wall-e', 'wall-s', 'wall-w']);
+    expect(activeRoom(project).depth).toBe(8);
+    expect(activeRoom(project).walls.map((w) => w.id)).toEqual([
+      'wall-n',
+      'wall-e',
+      'wall-s',
+      'wall-w',
+    ]);
     const movedTv = project.items[0]!;
     expect(movedTv.position.z).toBeCloseTo(-4 + 0.025, 10); // flush against the new wall line
     project = history.undo(project);
-    expect(project.room.depth).toBe(6);
+    expect(activeRoom(project).depth).toBe(6);
   });
 
   it('clamps garbage room dimensions instead of NaN-ing the scene', () => {
     const project = makeProject();
     const cmd = makeRoomCommand('resize', project, { width: NaN, depth: -5 });
     const next = applyCommand(project, cmd);
-    expect(next.room.width).toBe(project.room.width);
-    expect(next.room.depth).toBeGreaterThanOrEqual(1);
+    expect(activeRoom(next).width).toBe(activeRoom(project).width);
+    expect(activeRoom(next).depth).toBeGreaterThanOrEqual(1);
   });
 });

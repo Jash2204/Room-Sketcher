@@ -2,12 +2,12 @@
  * Shopping list / bill of materials: aggregated placed items with CSV export.
  */
 import { useMemo } from 'react';
-import { billOfMaterials, bomToCsv, formatLength } from '@core/index';
+import { activeRoom, billOfMaterials, bomToCsv, formatLength } from '@core/index';
 import { useScene } from '@ui/store';
 
 export function BomDialog({ onClose }: { onClose: () => void }) {
   const items = useScene((s) => s.project.items);
-  const units = useScene((s) => s.project.room.units);
+  const units = useScene((s) => activeRoom(s.project).units);
   const projectName = useScene((s) => s.project.name);
   const resolvePreset = useScene((s) => s.resolvePreset);
 

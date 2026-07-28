@@ -42,13 +42,27 @@ export function wallsForRect(width: number, depth: number, height: number): Wall
   ];
 }
 
+/**
+ * Placeholder identity for freshly-built room geometry. Callers that preserve
+ * a room's identity (resize/reshape) override id/name/origin via a spread.
+ */
+export const ROOM_IDENTITY_DEFAULT = { id: '', name: 'Room', origin: { x: 0, z: 0 } } as const;
+
 export function makeRectRoom(
   width: number,
   depth: number,
   height: number,
   units: RoomConfig['units'] = 'm',
 ): RoomConfig {
-  return { width, depth, height, walls: wallsForRect(width, depth, height), units };
+  return {
+    ...ROOM_IDENTITY_DEFAULT,
+    origin: { x: 0, z: 0 },
+    width,
+    depth,
+    height,
+    walls: wallsForRect(width, depth, height),
+    units,
+  };
 }
 
 export function wallLength(wall: WallSegment): number {

@@ -170,11 +170,83 @@ describe('per-item configuration (colour + name)', () => {
   });
 });
 
+describe('multiple rooms', () => {
+  it('adds a room, makes it active, and places furniture into the active room', () => {
+    expect(state().project.rooms).toHaveLength(1);
+    const room1 = state().project.rooms[0]!.id;
+    state().addRoom();
+    expect(state().project.rooms).toHaveLength(2);
+    const room2 = state().project.activeRoomId;
+    expect(room2).not.toBe(room1);
+
+    state().placePreset('armchair', { position: { x: 0, y: 0.425, z: 0 }, yaw: 0 });
+    expect(state().project.items).toHaveLength(1);
+    expect(state().project.items[0]!.roomId).toBe(room2);
+
+    // Switching back to room 1 shows it has no items.
+    state().setActiveRoom(room1);
+    expect(state().project.activeRoomId).toBe(room1);
+  });
+
+  it('a new room is offset in world space so rooms do not overlap', () => {
+    const w1 = state().project.rooms[0]!.width;
+    state().addRoom();
+    const r2 = state().project.rooms[1]!;
+    expect(r2.origin.x).toBeGreaterThan(w1 / 2); // placed to the right
+  });
+
+  it('remove room deletes its furniture and is undoable; the last room cannot be removed', () => {
+    state().addRoom();
+    const room2 = state().project.activeRoomId;
+    state().placePreset('desk', { position: { x: 0, y: 0.375, z: 0 }, yaw: 0 });
+    expect(state().project.items).toHaveLength(1);
+
+    state().removeRoom(room2);
+    expect(state().project.rooms).toHaveLength(1);
+    expect(state().project.items).toHaveLength(0); // its furniture went too
+
+    state().undo(); // restores room + furniture
+    expect(state().project.rooms).toHaveLength(2);
+    expect(state().project.items).toHaveLength(1);
+
+    // Cannot remove the only room.
+    const only = state().project.rooms[0]!.id;
+    state().removeRoom(room2);
+    state().removeRoom(only);
+    expect(state().project.rooms.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('duplicate room copies its furniture with fresh ids into the new room', () => {
+    state().placePreset('sofa-3seat', { position: { x: 0, y: 0.425, z: 0 }, yaw: 0 });
+    const room1 = state().project.rooms[0]!.id;
+    state().duplicateRoom(room1);
+    expect(state().project.rooms).toHaveLength(2);
+    expect(state().project.items).toHaveLength(2);
+    const [a, b] = state().project.items;
+    expect(a!.instanceId).not.toBe(b!.instanceId);
+    expect(a!.roomId).not.toBe(b!.roomId);
+  });
+
+  it('a two-room project round-trips through save/load exactly', () => {
+    state().placePreset('armchair', { position: { x: 0, y: 0.425, z: 0 }, yaw: 0 });
+    state().addRoom();
+    state().placePreset('bookshelf', { position: { x: 0, y: 0.9, z: -1.8 }, yaw: 0 });
+    state().renameRoom(state().project.activeRoomId, 'Study');
+
+    const json = serializeProject(state().project);
+    const result = deserializeProject(json, new Set(FURNITURE_PRESETS.map((p) => p.id)));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.project).toEqual(state().project);
+    expect(result.project.rooms).toHaveLength(2);
+  });
+});
+
 describe('doors & windows', () => {
   it('adds a door and a window to a wall, undoable, surviving save/reload', () => {
     state().addOpening(0, 'door');
     state().addOpening(0, 'window');
-    const wall0 = () => state().project.room.walls[0]!;
+    const wall0 = () => state().project.rooms[0]!.walls[0]!;
     expect(wall0().openings?.length).toBe(2);
     expect(
       wall0()
@@ -196,22 +268,22 @@ describe('doors & windows', () => {
 
   it('editing an opening clamps it to the wall and removal works', () => {
     state().addOpening(0, 'door');
-    const wall0 = () => state().project.room.walls[0]!;
+    const wall0 = () => state().project.rooms[0]!.walls[0]!;
     const id = wall0().openings![0]!.id;
     state().updateOpening(0, id, { width: 99 }); // absurd width → clamped
-    expect(wall0().openings![0]!.width).toBeLessThanOrEqual(state().project.room.width + 1e-6);
+    expect(wall0().openings![0]!.width).toBeLessThanOrEqual(state().project.rooms[0]!.width + 1e-6);
     state().removeOpening(0, id);
     expect(wall0().openings ?? []).toHaveLength(0);
   });
 
   it('a door survives a wall move (carried by nearest-wall matching)', () => {
     state().addOpening(0, 'door');
-    expect(state().project.room.walls[0]!.openings?.length).toBe(1);
+    expect(state().project.rooms[0]!.walls[0]!.openings?.length).toBe(1);
     // Grow the room via a wall move; the door should be carried over.
-    const poly = roomPolygon(state().project.room);
+    const poly = roomPolygon(state().project.rooms[0]!);
     const north = allWalls(poly).find((w) => w.orientation === 'h' && w.position < 0)!;
     state().nudgeWall(north.index, -0.5);
-    const anyDoor = state().project.room.walls.some((w) =>
+    const anyDoor = state().project.rooms[0]!.walls.some((w) =>
       (w.openings ?? []).some((o) => o.kind === 'door'),
     );
     expect(anyDoor).toBe(true);
@@ -220,31 +292,31 @@ describe('doors & windows', () => {
 
 describe('wall editor', () => {
   it('moves a wall, growing the room, and is undoable', () => {
-    const before = state().project.room;
+    const before = state().project.rooms[0]!;
     expect(before.width).toBe(5);
     const poly = roomPolygon(before);
     const east = allWalls(poly).find((w) => w.orientation === 'v' && w.position > 0)!;
     state().selectWall(east.index);
     state().nudgeWall(east.index, 1); // push east wall out 1 m
-    expect(state().project.room.width).toBeCloseTo(6, 6);
+    expect(state().project.rooms[0]!.width).toBeCloseTo(6, 6);
     state().undo();
-    expect(state().project.room.width).toBeCloseTo(5, 6);
+    expect(state().project.rooms[0]!.width).toBeCloseTo(5, 6);
     state().redo();
-    expect(state().project.room.width).toBeCloseTo(6, 6);
+    expect(state().project.rooms[0]!.width).toBeCloseTo(6, 6);
   });
 
   it('adds a jog (4 walls) then removes it', () => {
-    const poly = roomPolygon(state().project.room);
+    const poly = roomPolygon(state().project.rooms[0]!);
     const north = allWalls(poly).find((w) => w.orientation === 'h' && w.position < 0)!;
     state().addWallNiche(north.index, 'out');
-    expect(state().project.room.floorPlan).toHaveLength(8);
-    expect(state().project.room.walls).toHaveLength(8);
+    expect(state().project.rooms[0]!.floorPlan).toHaveLength(8);
+    expect(state().project.rooms[0]!.walls).toHaveLength(8);
 
     // Find a wall of the new jog and remove it.
-    const poly2 = roomPolygon(state().project.room);
+    const poly2 = roomPolygon(state().project.rooms[0]!);
     const face = allWalls(poly2).find((w) => w.orientation === 'h' && w.position < -2)!;
     state().removeWallNiche(face.index);
-    expect(state().project.room.floorPlan).toBeUndefined(); // back to a rectangle
+    expect(state().project.rooms[0]!.floorPlan).toBeUndefined(); // back to a rectangle
   });
 
   it('re-flushes a wall-mounted item onto its nearest wall after reshape, and survives save/reload', () => {
@@ -255,11 +327,11 @@ describe('wall editor', () => {
       mountWallId: 'wall-n',
     });
     const tvId = state().project.items[0]!.instanceId;
-    const poly = roomPolygon(state().project.room);
+    const poly = roomPolygon(state().project.rooms[0]!);
     const north = allWalls(poly).find((w) => w.orientation === 'h' && w.position < 0)!;
     // Grow: north wall coordinate more negative (rectangle re-centres, depth ↑).
     state().nudgeWall(north.index, -0.5);
-    expect(state().project.room.depth).toBeCloseTo(4.5, 6);
+    expect(state().project.rooms[0]!.depth).toBeCloseTo(4.5, 6);
     const tv = state().project.items.find((i) => i.instanceId === tvId)!;
     expect(tv.mountWallId).toBeDefined();
     // TV re-flushed to the north wall's new position (z = -2.25 + half depth).
@@ -287,9 +359,9 @@ describe('room resize', () => {
     );
     state().setRoom({ depth: 6 });
     const tv = state().project.items[0]!;
-    expect(state().project.room.depth).toBe(6);
+    expect(state().project.rooms[0]!.depth).toBe(6);
     expect(tv.position.z).toBeCloseTo(-3 + 0.04, 10);
     state().undo();
-    expect(state().project.room.depth).toBe(4);
+    expect(state().project.rooms[0]!.depth).toBe(4);
   });
 });

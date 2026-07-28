@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import type { Project } from './types';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Hard sanity bounds (metres). Storage is always metres. */
 export const LIMITS = {
@@ -95,6 +95,7 @@ export const placedItemSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .optional(),
+  roomId: z.string().optional(),
 });
 
 export const openingSchema = z.object({
@@ -126,6 +127,9 @@ export const roomCutSchema = z.object({
 });
 
 export const roomConfigSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(200),
+  origin: vec2Schema,
   width: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
   depth: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
   height: z.number().min(LIMITS.minRoom).max(LIMITS.maxRoom),
@@ -146,7 +150,8 @@ export const roomConfigSchema = z.object({
 export const projectSchema: z.ZodType<Project> = z.object({
   id: z.uuid(),
   name: z.string().min(1).max(200),
-  room: roomConfigSchema,
+  rooms: z.array(roomConfigSchema).min(1),
+  activeRoomId: z.string().min(1),
   items: z.array(placedItemSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

@@ -2,23 +2,28 @@
  * Bottom status bar: live room stats + keyboard hints.
  */
 import { useMemo } from 'react';
-import { roomStats } from '@core/index';
+import { activeRoom, roomItems, roomStats } from '@core/index';
 import { useScene } from '@ui/store';
 
 export function StatsBar() {
-  const room = useScene((s) => s.project.room);
-  const items = useScene((s) => s.project.items);
+  const project = useScene((s) => s.project);
   const resolvePreset = useScene((s) => s.resolvePreset);
   const selection = useScene((s) => s.selection);
 
+  const room = activeRoom(project);
+  const roomCount = project.rooms.length;
+  const items = useMemo(
+    () => roomItems(project, project.activeRoomId),
+    [project.items, project.activeRoomId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
   const stats = useMemo(() => roomStats(room, items, resolvePreset), [room, items, resolvePreset]);
 
   return (
     <div className="statsbar">
       <span>
-        Floor {stats.floorArea.toFixed(1)} m² · furniture {stats.occupiedArea.toFixed(1)} m² ·{' '}
-        {stats.freePercent.toFixed(0)}% free · {stats.itemCount} item
-        {stats.itemCount === 1 ? '' : 's'}
+        {roomCount > 1 ? `${room.name} · ` : ''}Floor {stats.floorArea.toFixed(1)} m² · furniture{' '}
+        {stats.occupiedArea.toFixed(1)} m² · {stats.freePercent.toFixed(0)}% free ·{' '}
+        {stats.itemCount} item{stats.itemCount === 1 ? '' : 's'}
         {selection.length > 0 ? ` · ${selection.length} selected` : ''}
       </span>
       <span className="hints">

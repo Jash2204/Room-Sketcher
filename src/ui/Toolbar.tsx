@@ -3,7 +3,7 @@
  * camera presets, and option toggles.
  */
 import { useRef, useState } from 'react';
-import { serializeProject, deserializeProject } from '@core/index';
+import { activeRoom, serializeProject, deserializeProject } from '@core/index';
 import { useScene } from '@ui/store';
 import { cameraBus } from '@engine/registry';
 import { saveProjectNow } from '@persistence/autosave';
@@ -233,8 +233,8 @@ export function Toolbar() {
       </select>
       <select
         className="select"
-        value={project.room.units}
-        onChange={(e) => s().setUnits(e.target.value as typeof project.room.units)}
+        value={activeRoom(project).units}
+        onChange={(e) => s().setUnits(e.target.value as ReturnType<typeof activeRoom>['units'])}
         title="Display units"
         aria-label="Display units"
       >

@@ -35,10 +35,10 @@ describe('room starter templates', () => {
     const jashResult = loadTemplate(jash);
     expect(bedroomResult.ok && jashResult.ok).toBe(true);
     if (!bedroomResult.ok || !jashResult.ok) return;
-    expect(bedroomResult.project.room.floorPlan).toHaveLength(6); // L-shape
-    expect(jashResult.project.room.floorPlan).toHaveLength(8); // staircase
-    expect(bedroomResult.project.room.walls).toHaveLength(6);
-    expect(jashResult.project.room.walls).toHaveLength(8);
+    expect(bedroomResult.project.rooms[0]!.floorPlan).toHaveLength(6); // L-shape
+    expect(jashResult.project.rooms[0]!.floorPlan).toHaveLength(8); // staircase
+    expect(bedroomResult.project.rooms[0]!.walls).toHaveLength(6);
+    expect(jashResult.project.rooms[0]!.walls).toHaveLength(8);
   });
 
   it('template preset references all exist in the catalogue', () => {

@@ -108,6 +108,86 @@ body {
   background: var(--border);
 }
 
+/* ── Room tabs ── */
+.room-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  background: #131b30;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.room-tabs-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.7px;
+  color: var(--muted);
+  margin-right: 4px;
+}
+
+.room-tab {
+  display: flex;
+  align-items: center;
+  background: #1a2340;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.room-tab.active {
+  border-color: var(--accent);
+}
+
+.room-tab-name {
+  background: none;
+  border: none;
+  color: var(--text);
+  font-size: 12px;
+  padding: 3px 9px;
+  cursor: pointer;
+}
+
+.room-tab.active .room-tab-name {
+  color: #fff;
+  font-weight: 600;
+}
+
+.room-tab-mini {
+  background: none;
+  border: none;
+  border-left: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+
+.room-tab-mini:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
+}
+
+.room-tab-mini:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.room-tab-add {
+  background: #1a2340;
+  border: 1px dashed var(--border);
+  color: var(--blue);
+  border-radius: 5px;
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+
+.room-tab-add:hover {
+  background: var(--border);
+}
+
 .tb-spacer {
   flex: 1;
 }

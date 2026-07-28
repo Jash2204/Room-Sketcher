@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import type { PlacedItem } from '@shared/types';
 import {
+  activeRoom,
   degToRad,
   radToDeg,
   normalizeDeg,
@@ -164,7 +165,7 @@ function AppearanceGroup({ item, defaultColor }: { item: PlacedItem; defaultColo
 }
 
 function ItemProperties({ item }: { item: PlacedItem }) {
-  const units = useScene((s) => s.project.room.units);
+  const units = useScene((s) => activeRoom(s.project).units);
   const preset = useScene((s) => s.resolvePreset(item.presetId));
   const setItemProps = useScene((s) => s.setItemProps);
   const setItemDims = useScene((s) => s.setItemDims);
@@ -345,7 +346,10 @@ function ItemProperties({ item }: { item: PlacedItem }) {
               const s = useScene.getState();
               const current = s.project.items.find((i) => i.instanceId === id);
               if (!current) return;
-              const mh = Math.max(0, Math.min(metres, s.project.room.height - current.dims.h));
+              const mh = Math.max(
+                0,
+                Math.min(metres, activeRoom(s.project).height - current.dims.h),
+              );
               setItemProps(
                 id,
                 { mountHeight: mh, position: { ...current.position, y: mh + current.dims.h / 2 } },

@@ -54,7 +54,25 @@ type Migration = (data: Record<string, unknown>, warnings: string[]) => Record<s
 const migrations: Record<number, Migration> = {
   0: migrateV0toV1,
   1: migrateV1toV2,
+  2: migrateV2toV3,
 };
+
+/**
+ * v3 introduces multiple rooms: the single `room` becomes `rooms: [room]` with
+ * an id/name/origin, `activeRoomId` points at it, and every item is tagged with
+ * that room's id.
+ */
+function migrateV2toV3(data: Record<string, unknown>): Record<string, unknown> {
+  const room = (data['room'] ?? {}) as Record<string, unknown>;
+  const roomId = crypto.randomUUID();
+  const fullRoom = { id: roomId, name: 'Room 1', origin: { x: 0, z: 0 }, ...room };
+  const items = Array.isArray(data['items'])
+    ? (data['items'] as Record<string, unknown>[]).map((i) => ({ ...i, roomId }))
+    : [];
+  const rest = { ...data };
+  delete rest['room'];
+  return { ...rest, rooms: [fullRoom], activeRoomId: roomId, items, schemaVersion: 3 };
+}
 
 /**
  * v2 adds optional non-rectangular floor plans (room.cuts / room.floorPlan /
@@ -189,8 +207,18 @@ export function deserializeProject(
     seen.add(item.instanceId);
   }
   const ids = new Set(project.items.map((i) => i.instanceId));
-  const wallIds = new Set(project.room.walls.map((w) => w.id));
+  const roomIds = new Set(project.rooms.map((r) => r.id));
+  const wallIds = new Set(project.rooms.flatMap((r) => r.walls.map((w) => w.id)));
+  if (!roomIds.has(project.activeRoomId)) {
+    project.activeRoomId = project.rooms[0]!.id;
+  }
   for (const item of project.items) {
+    if (item.roomId !== undefined && !roomIds.has(item.roomId)) {
+      warnings.push(
+        `"${item.name ?? item.presetId}" referenced a missing room — moved to the first room.`,
+      );
+      item.roomId = project.rooms[0]!.id;
+    }
     if (item.supportId !== undefined && !ids.has(item.supportId)) {
       warnings.push(
         `"${item.name ?? item.presetId}" referenced a missing support — dropped to the floor.`,

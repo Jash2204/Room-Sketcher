@@ -5,7 +5,7 @@
  */
 import { useMemo } from 'react';
 import type { ThreeEvent } from '@react-three/fiber';
-import { allWalls, roomPolygon } from '@core/index';
+import { activeRoom, allWalls, roomPolygon } from '@core/index';
 import { useScene } from '@ui/store';
 
 const HANDLE_HEIGHT = 0.12;
@@ -13,7 +13,7 @@ const HANDLE_Y = 0.06;
 
 export function WallEditor() {
   const editorMode = useScene((s) => s.editorMode);
-  const room = useScene((s) => s.project.room);
+  const room = useScene((s) => activeRoom(s.project));
   const selectedWall = useScene((s) => s.selectedWall);
   const selectWall = useScene((s) => s.selectWall);
 

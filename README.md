@@ -56,6 +56,13 @@ without touching core, engine, or UI.
 
 Implemented and tested:
 
+- **Multiple rooms**: a project holds any number of rooms laid out in a shared
+  world (each room has its own dimensions, walls, doors/windows, and furniture).
+  Room tabs switch/add/duplicate/rename/delete rooms; the active room is edited
+  at the world origin while other rooms render dimmed alongside (click one to
+  activate it). Furniture belongs to a room (stored in its local frame); every
+  edit is scoped to the active room. Schema v3 with automatic migration
+  (a v1/v2 single-room save becomes `rooms[0]`)
 - Room setup (W/D/H), wall-segment data model with stable ids, floor/wall colours
 - **Non-rectangular rooms**: subtract rectangular cut-outs from any corner
   (L-shapes; overlapping cuts union into staircase shapes for closets/entry

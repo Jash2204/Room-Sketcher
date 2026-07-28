@@ -8,6 +8,7 @@ import { clientToFloor } from '@engine/ghost';
 import { computeGhost } from '@engine/ghost';
 import { useScene } from '@ui/store';
 import { Toolbar } from '@ui/Toolbar';
+import { RoomTabs } from '@ui/RoomTabs';
 import { CataloguePanel } from '@ui/CataloguePanel';
 import { PropertiesPanel } from '@ui/PropertiesPanel';
 import { StatsBar } from '@ui/StatsBar';
@@ -59,6 +60,7 @@ export default function App() {
   return (
     <div className="app" onDragEnd={onDragEnd}>
       <Toolbar />
+      <RoomTabs />
       <div className="main">
         <CataloguePanel />
         <div className="viewport" onDragOver={onDragOver} onDrop={onDrop}>

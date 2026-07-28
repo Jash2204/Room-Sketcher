@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import type { ThreeEvent } from '@react-three/fiber';
 import { DoubleSide, Group, Mesh, MeshStandardMaterial, Shape, ShapeGeometry } from 'three';
 import { Grid } from '@react-three/drei';
 import {
@@ -15,12 +16,10 @@ import {
   wallLength,
   wallPanels,
 } from '@core/index';
-import type { Opening } from '@shared/types';
+import type { Opening, RoomConfig, WallSegment } from '@shared/types';
 import { useScene } from '@ui/store';
 
-export function Room() {
-  const room = useScene((s) => s.project.room);
-  const clearSelection = useScene((s) => s.clearSelection);
+export function Room({ room, dimmed = false }: { room: RoomConfig; dimmed?: boolean }) {
   const commitGhost = useScene((s) => s.commitGhost);
   const ghost = useScene((s) => s.ghost);
 
@@ -42,44 +41,56 @@ export function Room() {
     return () => floorGeometry?.dispose();
   }, [floorGeometry]);
 
+  const onFloorClick = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation();
+    const s = useScene.getState();
+    if (dimmed) {
+      s.setActiveRoom(room.id); // clicking another room activates it
+      return;
+    }
+    if (s.editorMode === 'walls') s.selectWall(null);
+    else if (ghost) commitGhost();
+    else s.clearSelection();
+  };
+
   return (
     <group>
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
         position={[0, -0.001, 0]}
         receiveShadow
-        onClick={(e) => {
-          e.stopPropagation();
-          if (useScene.getState().editorMode === 'walls') useScene.getState().selectWall(null);
-          else if (ghost) commitGhost();
-          else clearSelection();
-        }}
+        onClick={onFloorClick}
         {...(floorGeometry ? { geometry: floorGeometry } : {})}
       >
         {floorGeometry ? null : <planeGeometry args={[room.width, room.depth]} />}
-        <meshStandardMaterial color={room.floorColor ?? '#2a2a3e'} roughness={0.9} />
+        <meshStandardMaterial
+          color={room.floorColor ?? '#2a2a3e'}
+          roughness={0.9}
+          transparent={dimmed}
+          opacity={dimmed ? 0.55 : 1}
+        />
       </mesh>
-      <Grid
-        position={[0, 0.001, 0]}
-        args={[room.width, room.depth]}
-        cellSize={0.5}
-        cellColor="#0f3460"
-        sectionSize={1}
-        sectionColor="#1d4e89"
-        fadeDistance={40}
-        infiniteGrid={false}
-        side={DoubleSide}
-      />
+      {!dimmed ? (
+        <Grid
+          position={[0, 0.001, 0]}
+          args={[room.width, room.depth]}
+          cellSize={0.5}
+          cellColor="#0f3460"
+          sectionSize={1}
+          sectionColor="#1d4e89"
+          fadeDistance={40}
+          infiniteGrid={false}
+          side={DoubleSide}
+        />
+      ) : null}
       {room.walls.map((wall) => (
-        <Wall key={wall.id} wallId={wall.id} />
+        <Wall key={wall.id} wall={wall} wallColor={room.wallColor ?? '#233a5e'} />
       ))}
     </group>
   );
 }
 
-function Wall({ wallId }: { wallId: string }) {
-  const wall = useScene((s) => s.project.room.walls.find((w) => w.id === wallId));
-  const wallColor = useScene((s) => s.project.room.wallColor ?? '#233a5e');
+function Wall({ wall, wallColor }: { wall: WallSegment; wallColor: string }) {
   const groupRef = useRef<Group>(null);
 
   const data = useMemo(() => {

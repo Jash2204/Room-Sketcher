@@ -6,7 +6,8 @@ import { useMemo } from 'react';
 import { Canvas } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
 import { GizmoHelper, GizmoViewport } from '@react-three/drei';
-import { collidingItems } from '@core/index';
+import { activeRoom, collidingItems, roomItems } from '@core/index';
+import type { PlacedItem } from '@shared/types';
 import { useScene } from '@ui/store';
 import { Room } from './Room';
 import { FurnitureItem } from './FurnitureItem';
@@ -18,24 +19,12 @@ import { WallEditor } from './WallEditor';
 import { computeGhost } from './ghost';
 
 export function SceneCanvas() {
-  const items = useScene((s) => s.project.items);
-  const collisionMode = useScene((s) => s.options.collisionMode);
+  const project = useScene((s) => s.project);
   const clearSelection = useScene((s) => s.clearSelection);
-  const resolvePreset = useScene((s) => s.resolvePreset);
   const wallsMode = useScene((s) => s.editorMode === 'walls');
 
-  const collidingIds = useMemo(() => {
-    const set = new Set<string>();
-    if (collisionMode === 'off') return set;
-    for (let i = 0; i < items.length; i++) {
-      const hits = collidingItems(items[i]!, items, undefined, resolvePreset);
-      if (hits.length > 0) {
-        set.add(items[i]!.instanceId);
-        for (const h of hits) set.add(h.instanceId);
-      }
-    }
-    return set;
-  }, [items, collisionMode, resolvePreset]);
+  const active = activeRoom(project);
+  const activeItems = roomItems(project, active.id);
 
   return (
     <Canvas
@@ -63,15 +52,30 @@ export function SceneCanvas() {
         shadow-camera-bottom={-12}
       />
       <directionalLight position={[-5, 4, -5]} intensity={0.3} color="#7ecaff" />
-      <Room />
-      {items.map((item) => (
-        <FurnitureItem
-          key={item.instanceId}
-          item={item}
-          colliding={collidingIds.has(item.instanceId)}
-          interactive={!wallsMode}
-        />
-      ))}
+
+      {/* Other rooms, offset in world space (active room sits at the origin). */}
+      {project.rooms
+        .filter((r) => r.id !== active.id)
+        .map((r) => (
+          <group
+            key={r.id}
+            position={[r.origin.x - active.origin.x, 0, r.origin.z - active.origin.z]}
+          >
+            <Room room={r} dimmed />
+            {roomItems(project, r.id).map((item) => (
+              <FurnitureItem
+                key={item.instanceId}
+                item={item}
+                colliding={false}
+                interactive={false}
+              />
+            ))}
+          </group>
+        ))}
+
+      {/* Active room + its furniture + editing overlays, at the world origin. */}
+      <Room room={active} />
+      <ActiveRoomItems items={activeItems} interactive={!wallsMode} />
       {wallsMode ? (
         <WallEditor />
       ) : (
@@ -88,6 +92,36 @@ export function SceneCanvas() {
         <GizmoViewport axisColors={['#e94560', '#4ade80', '#7ecaff']} labelColor="white" />
       </GizmoHelper>
     </Canvas>
+  );
+}
+
+/** The active room's furniture, with per-room collision highlighting. */
+function ActiveRoomItems({ items, interactive }: { items: PlacedItem[]; interactive: boolean }) {
+  const collisionMode = useScene((s) => s.options.collisionMode);
+  const resolvePreset = useScene((s) => s.resolvePreset);
+  const collidingIds = useMemo(() => {
+    const set = new Set<string>();
+    if (collisionMode === 'off') return set;
+    for (let i = 0; i < items.length; i++) {
+      const hits = collidingItems(items[i]!, items, undefined, resolvePreset);
+      if (hits.length > 0) {
+        set.add(items[i]!.instanceId);
+        for (const h of hits) set.add(h.instanceId);
+      }
+    }
+    return set;
+  }, [items, collisionMode, resolvePreset]);
+  return (
+    <>
+      {items.map((item) => (
+        <FurnitureItem
+          key={item.instanceId}
+          item={item}
+          colliding={collidingIds.has(item.instanceId)}
+          interactive={interactive}
+        />
+      ))}
+    </>
   );
 }
 

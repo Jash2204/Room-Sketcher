@@ -23,8 +23,10 @@ export type SceneOp =
   | { kind: 'add'; items: PlacedItem[] }
   | { kind: 'remove'; items: PlacedItem[] }
   | { kind: 'update'; patches: ItemPatch[] }
-  | { kind: 'room'; before: RoomConfig; after: RoomConfig }
-  | { kind: 'rename'; before: string; after: string };
+  | { kind: 'room'; roomId: string; before: RoomConfig; after: RoomConfig }
+  | { kind: 'rename'; before: string; after: string }
+  | { kind: 'add-room'; room: RoomConfig; activeBefore: string; activeAfter: string }
+  | { kind: 'remove-room'; room: RoomConfig; activeBefore: string; activeAfter: string };
 
 export interface Command {
   label: string;
@@ -50,9 +52,20 @@ function applyOp(project: Project, op: SceneOp): Project {
       };
     }
     case 'room':
-      return { ...project, room: op.after };
+      return {
+        ...project,
+        rooms: project.rooms.map((r) => (r.id === op.roomId ? op.after : r)),
+      };
     case 'rename':
       return { ...project, name: op.after };
+    case 'add-room':
+      return { ...project, rooms: [...project.rooms, op.room], activeRoomId: op.activeAfter };
+    case 'remove-room':
+      return {
+        ...project,
+        rooms: project.rooms.filter((r) => r.id !== op.room.id),
+        activeRoomId: op.activeAfter,
+      };
   }
 }
 
@@ -68,9 +81,23 @@ function invertOp(op: SceneOp): SceneOp {
         patches: op.patches.map((p) => ({ id: p.id, before: p.after, after: p.before })),
       };
     case 'room':
-      return { kind: 'room', before: op.after, after: op.before };
+      return { kind: 'room', roomId: op.roomId, before: op.after, after: op.before };
     case 'rename':
       return { kind: 'rename', before: op.after, after: op.before };
+    case 'add-room':
+      return {
+        kind: 'remove-room',
+        room: op.room,
+        activeBefore: op.activeAfter,
+        activeAfter: op.activeBefore,
+      };
+    case 'remove-room':
+      return {
+        kind: 'add-room',
+        room: op.room,
+        activeBefore: op.activeAfter,
+        activeAfter: op.activeBefore,
+      };
   }
 }
 

@@ -98,6 +98,8 @@ export interface PlacedItem {
   name?: string;
   /** Per-item colour override (hex); falls back to the preset colour. */
   color?: string;
+  /** Which room this item belongs to; its position is that room's local frame. */
+  roomId?: string;
 }
 
 export type OpeningKind = 'door' | 'window';
@@ -149,6 +151,16 @@ export interface RoomCut {
 }
 
 export interface RoomConfig {
+  /** Stable id (crypto.randomUUID()). */
+  id: string;
+  /** User-facing room name ("Bedroom", "Kitchen"…). */
+  name: string;
+  /**
+   * World offset of this room's local frame, metres. A room's walls/floorPlan
+   * are stored centred on its own origin; world position = origin + local.
+   * The active room is rendered at the world origin (offset subtracted).
+   */
+  origin: Vec2;
   /** Bounding-rectangle dimensions, metres. */
   width: number;
   depth: number;
@@ -175,7 +187,12 @@ export interface RoomConfig {
 export interface Project {
   id: string;
   name: string;
-  room: RoomConfig;
+  /** One or more rooms laid out in a shared world (see RoomConfig.origin). */
+  rooms: RoomConfig[];
+  /** Which room furniture/wall edits target. */
+  activeRoomId: string;
+  /** All furniture across all rooms; each item's `roomId` says which room it's in
+   * and its position is that room's LOCAL frame. */
   items: PlacedItem[];
   /** ISO-8601 */
   createdAt: string;

@@ -8,7 +8,7 @@ import { OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-thr
 import { useThree } from '@react-three/fiber';
 import { Vector3 } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import type { AABB } from '@core/index';
+import { activeRoom, projectBounds, type AABB } from '@core/index';
 import { useScene } from '@ui/store';
 import { cameraBus, pointerBridge } from './registry';
 
@@ -70,8 +70,12 @@ export function CameraRig() {
       const controls = controlsRef.current;
       if (!controls) return;
       const cam = controls.object;
-      const room = useScene.getState().project.room;
-      const step = PAN_STEP * Math.max(1, Math.min(2.5, Math.max(room.width, room.depth) / 4));
+      const proj = useScene.getState().project;
+      const bounds = projectBounds(proj);
+      const active = activeRoom(proj);
+      const spanX = bounds.maxX - bounds.minX;
+      const spanZ = bounds.maxZ - bounds.minZ;
+      const step = PAN_STEP * Math.max(1, Math.min(2.5, Math.max(spanX, spanZ) / 4));
 
       // Camera forward projected onto the ground plane.
       cam.getWorldDirection(forwardDir);
@@ -84,10 +88,14 @@ export function CameraRig() {
       move.addScaledVector(forwardDir, forward * step);
       move.addScaledVector(rightDir, right * step);
 
-      const maxX = room.width / 2 + PAN_MARGIN;
-      const maxZ = room.depth / 2 + PAN_MARGIN;
-      const nextTx = Math.max(-maxX, Math.min(maxX, controls.target.x + move.x));
-      const nextTz = Math.max(-maxZ, Math.min(maxZ, controls.target.z + move.z));
+      // Bounds in the rendered frame (active room at world origin): all rooms'
+      // world extents shifted by -activeOrigin, padded by the margin.
+      const minX = bounds.minX - active.origin.x - PAN_MARGIN;
+      const maxX = bounds.maxX - active.origin.x + PAN_MARGIN;
+      const minZ = bounds.minZ - active.origin.z - PAN_MARGIN;
+      const maxZ = bounds.maxZ - active.origin.z + PAN_MARGIN;
+      const nextTx = Math.max(minX, Math.min(maxX, controls.target.x + move.x));
+      const nextTz = Math.max(minZ, Math.min(maxZ, controls.target.z + move.z));
       move.x = nextTx - controls.target.x;
       move.z = nextTz - controls.target.z;
 

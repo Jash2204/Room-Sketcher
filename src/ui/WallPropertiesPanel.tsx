@@ -4,6 +4,7 @@
  * a rectangular jog. Length is derived from where the perpendicular walls sit.
  */
 import {
+  activeRoom,
   allWalls,
   canRemoveNiche,
   formatLength,
@@ -31,7 +32,7 @@ function outwardSign(poly: Vec2[], index: number): number {
 }
 
 export function WallPropertiesPanel() {
-  const room = useScene((s) => s.project.room);
+  const room = useScene((s) => activeRoom(s.project));
   const selectedWall = useScene((s) => s.selectedWall);
   const units = room.units;
 
@@ -81,7 +82,7 @@ export function WallPropertiesPanel() {
 }
 
 function SelectedWall({ index }: { index: number }) {
-  const room = useScene((s) => s.project.room);
+  const room = useScene((s) => activeRoom(s.project));
   const units = room.units;
   const poly = roomPolygon(room);
   const info = wallInfo(poly, index);
@@ -170,8 +171,8 @@ function SelectedWall({ index }: { index: number }) {
 
 /** Doors & windows on the selected wall. */
 function OpeningsEditor({ index }: { index: number }) {
-  const wall = useScene((s) => s.project.room.walls[index]);
-  const units = useScene((s) => s.project.room.units);
+  const wall = useScene((s) => activeRoom(s.project).walls[index]);
+  const units = useScene((s) => activeRoom(s.project).units);
   if (!wall) return null;
   const openings = wall.openings ?? [];
   const length = wallLength(wall);

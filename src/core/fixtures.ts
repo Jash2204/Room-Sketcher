@@ -27,14 +27,16 @@ export function makeItem(overrides: Partial<PlacedItem> = {}): PlacedItem {
 }
 
 export function makeProject(items: PlacedItem[] = [], overrides: Partial<Project> = {}): Project {
+  const room = { ...makeRectRoom(6, 6, 2.8), id: 'room-1', name: 'Room 1', origin: { x: 0, z: 0 } };
   return {
     id: testId(),
     name: 'Test project',
-    room: makeRectRoom(6, 6, 2.8),
-    items,
+    rooms: [room],
+    activeRoomId: room.id,
+    items: items.map((i) => (i.roomId ? i : { ...i, roomId: room.id })),
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
-    schemaVersion: 1,
+    schemaVersion: 3,
     ...overrides,
   };
 }

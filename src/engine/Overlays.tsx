@@ -5,6 +5,8 @@
 import { useMemo } from 'react';
 import { Html, Line } from '@react-three/drei';
 import {
+  activeRoom,
+  roomItems,
   clearanceZonesFor,
   clearanceViolations,
   itemAABB,
@@ -14,10 +16,14 @@ import {
 import { useScene } from '@ui/store';
 
 export function ClearanceOverlays() {
-  const items = useScene((s) => s.project.items);
-  const room = useScene((s) => s.project.room);
+  const project = useScene((s) => s.project);
   const show = useScene((s) => s.options.showClearances);
   const resolvePreset = useScene((s) => s.resolvePreset);
+  const room = activeRoom(project);
+  const items = useMemo(
+    () => roomItems(project, project.activeRoomId),
+    [project.items, project.activeRoomId], // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   const { zones, violated } = useMemo(() => {
     if (!show) return { zones: [], violated: new Set<string>() };
@@ -62,7 +68,7 @@ export function Measurements() {
       ? s.project.items.find((i) => i.instanceId === s.selection[s.selection.length - 1])
       : undefined,
   );
-  const units = useScene((s) => s.project.room.units);
+  const units = useScene((s) => activeRoom(s.project).units);
 
   const data = useMemo(() => {
     if (!show || !item) return null;

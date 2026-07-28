@@ -72,8 +72,8 @@ describe('v0 (prototype) migration', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(result.project.room.width).toBe(5);
-    expect(result.project.room.walls).toHaveLength(4);
+    expect(result.project.rooms[0]!.width).toBe(5);
+    expect(result.project.rooms[0]!.walls).toHaveLength(4);
     expect(result.project.items).toHaveLength(2);
     const sofa = result.project.items[0]!;
     expect(sofa.dims).toEqual({ w: 2.2, d: 0.9, h: 0.85 });
@@ -90,16 +90,72 @@ describe('v0 (prototype) migration', () => {
   });
 });
 
-describe('v1 → v2 migration', () => {
-  it('loads a v1 (pre-floor-plan) file as a plain rectangle at the current version', () => {
-    const doc = JSON.parse(serializeProject(makeProject([makeItem()])));
-    doc.schemaVersion = 1; // pretend it was written by the v1 app
-    const result = deserializeProject(JSON.stringify(doc));
-    expect(result.ok).toBe(true);
+describe('v1/v2 → v3 migration', () => {
+  it('loads a genuine v1 file (single `room`, no floorPlan, un-roomed items) into rooms[]', () => {
+    // A real v1 document: one `room`, items without roomId, schemaVersion 1.
+    const v1 = {
+      id: crypto.randomUUID(),
+      name: 'Old project',
+      room: {
+        width: 5,
+        depth: 4,
+        height: 2.8,
+        units: 'm',
+        walls: [
+          {
+            id: 'wall-n',
+            from: { x: -2.5, z: -2 },
+            to: { x: 2.5, z: -2 },
+            height: 2.8,
+            thickness: 0.1,
+          },
+          {
+            id: 'wall-e',
+            from: { x: 2.5, z: -2 },
+            to: { x: 2.5, z: 2 },
+            height: 2.8,
+            thickness: 0.1,
+          },
+          {
+            id: 'wall-s',
+            from: { x: 2.5, z: 2 },
+            to: { x: -2.5, z: 2 },
+            height: 2.8,
+            thickness: 0.1,
+          },
+          {
+            id: 'wall-w',
+            from: { x: -2.5, z: 2 },
+            to: { x: -2.5, z: -2 },
+            height: 2.8,
+            thickness: 0.1,
+          },
+        ],
+      },
+      items: [
+        {
+          instanceId: crypto.randomUUID(),
+          presetId: 'test-box',
+          position: { x: 0, y: 0.5, z: 0 },
+          rotationEuler: { x: 0, y: 0, z: 0 },
+          dims: { w: 1, d: 1, h: 1 },
+          snapToFloor: true,
+        },
+      ],
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      schemaVersion: 1,
+    };
+    const result = deserializeProject(JSON.stringify(v1));
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
     if (!result.ok) return;
     expect(result.project.schemaVersion).toBe(SCHEMA_VERSION);
-    expect(result.project.room.floorPlan).toBeUndefined();
+    expect(result.project.rooms).toHaveLength(1);
+    expect(result.project.rooms[0]!.floorPlan).toBeUndefined();
+    expect(result.project.activeRoomId).toBe(result.project.rooms[0]!.id);
+    // Items get tagged with the room's id.
     expect(result.project.items).toHaveLength(1);
+    expect(result.project.items[0]!.roomId).toBe(result.project.rooms[0]!.id);
   });
 });
 

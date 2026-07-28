@@ -13,6 +13,8 @@ import { TransformControls } from '@react-three/drei';
 import type { Object3D } from 'three';
 import type { PlacedItem } from '@shared/types';
 import {
+  activeRoom,
+  roomItems,
   clampDims,
   clampToRoom,
   edgeSnap,
@@ -95,7 +97,8 @@ export function TransformGizmo() {
     if (!obj) return;
     const { primaryStart } = d;
     const options = s.options;
-    const room = s.project.room;
+    const room = activeRoom(s.project);
+    const roomFurniture = roomItems(s.project, room.id);
     const updates: { id: string; after: Partial<PlacedItem> }[] = [];
 
     if (mode === 'translate') {
@@ -130,7 +133,7 @@ export function TransformGizmo() {
         if (options.edgeSnap && !multi) {
           const snap = edgeSnap(
             probe,
-            s.project.items.filter((i) => !d.startItems.has(i.instanceId)),
+            roomFurniture.filter((i) => !d.startItems.has(i.instanceId)),
             room,
           );
           x += snap.dx;
@@ -141,7 +144,7 @@ export function TransformGizmo() {
           const support = findSupportAt(
             { x, z },
             primaryStart.instanceId,
-            s.project.items,
+            roomFurniture,
             s.resolvePreset,
           );
           if (support) {

@@ -51,6 +51,12 @@ import {
   alignItems,
   distributeItems,
   alignToNearestWall,
+  activeRoom,
+  roomItems,
+  makeAddRoomCommand,
+  makeDuplicateRoomCommand,
+  makeRemoveRoomCommand,
+  makeRenameRoomCommand,
   type AlignAxis,
   type AlignMode,
   type PositionUpdate,
@@ -163,7 +169,14 @@ interface SceneStore {
   applyAlignToWall: () => void;
   setRoom: (partial: { width?: number; depth?: number; height?: number; cuts?: RoomCut[] }) => void;
   setRoomAppearance: (partial: { floorColor?: string; wallColor?: string }) => void;
-  setUnits: (units: Project['room']['units']) => void;
+  setUnits: (units: RoomConfig['units']) => void;
+
+  // ── multiple rooms ──
+  setActiveRoom: (roomId: string) => void;
+  addRoom: () => void;
+  duplicateRoom: (roomId: string) => void;
+  removeRoom: (roomId: string) => void;
+  renameRoom: (roomId: string, name: string) => void;
   renameProject: (name: string) => void;
 
   beginGesture: () => void;
@@ -236,7 +249,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   setWallPositionValue: (index, position) => {
     const state = get();
-    const poly = roomPolygon(state.project.room);
+    const poly = roomPolygon(activeRoom(state.project));
     const next = setWallPosition(poly, index, position);
     if (!next) {
       state.toast('warn', 'That wall position would break the room.');
@@ -247,7 +260,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   nudgeWall: (index, delta) => {
     const state = get();
-    const poly = roomPolygon(state.project.room);
+    const poly = roomPolygon(activeRoom(state.project));
     const next = moveWall(poly, index, delta);
     if (!next) {
       state.toast('warn', 'That wall move would break the room.');
@@ -258,7 +271,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   addWallNiche: (index, direction) => {
     const state = get();
-    const poly = roomPolygon(state.project.room);
+    const poly = roomPolygon(activeRoom(state.project));
     const next = addNiche(poly, index, { direction });
     if (!next) {
       state.toast('warn', 'Not enough room on that wall to add a jog.');
@@ -271,7 +284,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   removeWallNiche: (index) => {
     const state = get();
-    const poly = roomPolygon(state.project.room);
+    const poly = roomPolygon(activeRoom(state.project));
     const next = removeNiche(poly, index);
     if (!next) {
       state.toast('warn', 'That wall is not part of a removable jog.');
@@ -283,7 +296,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   addOpening: (wallIndex, kind) => {
     const state = get();
-    const wall = state.project.room.walls[wallIndex];
+    const wall = activeRoom(state.project).walls[wallIndex];
     if (!wall) return;
     const length = wallLength(wall);
     const def = OPENING_DEFAULTS[kind];
@@ -308,7 +321,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   updateOpening: (wallIndex, openingId, patch) => {
     const state = get();
-    const wall = state.project.room.walls[wallIndex];
+    const wall = activeRoom(state.project).walls[wallIndex];
     if (!wall) return;
     const length = wallLength(wall);
     const next = (wall.openings ?? []).map((o) =>
@@ -319,7 +332,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   removeOpening: (wallIndex, openingId) => {
     const state = get();
-    const wall = state.project.room.walls[wallIndex];
+    const wall = activeRoom(state.project).walls[wallIndex];
     if (!wall) return;
     const next = (wall.openings ?? []).filter((o) => o.id !== openingId);
     state.exec(makeOpeningsCommand(state.project, wallIndex, next, 'remove opening'));
@@ -383,13 +396,14 @@ export const useScene = create<SceneStore>()((set, get) => ({
     const item = instantiatePreset(preset, { x: placement.position.x, z: placement.position.z });
     item.position = { ...placement.position };
     item.rotationEuler = { x: 0, y: placement.yaw, z: 0 };
+    item.roomId = state.project.activeRoomId;
     if (placement.mountWallId) item.mountWallId = placement.mountWallId;
     if (placement.supportId) item.supportId = placement.supportId;
     if (state.options.collisionMode === 'block') {
       const validity = validatePlacement(
         item,
-        state.project.items,
-        state.project.room,
+        roomItems(state.project, state.project.activeRoomId),
+        activeRoom(state.project),
         {
           checkCollisions: true,
           checkRoom: state.options.keepInRoom,
@@ -487,7 +501,7 @@ export const useScene = create<SceneStore>()((set, get) => ({
       positionCommand(
         'align to wall',
         state.project,
-        alignToNearestWall(items, state.project.room),
+        alignToNearestWall(items, activeRoom(state.project)),
       ),
     );
   },
@@ -499,20 +513,68 @@ export const useScene = create<SceneStore>()((set, get) => ({
 
   setRoomAppearance: (partial) => {
     const state = get();
-    const after = { ...state.project.room, ...partial };
+    const room = activeRoom(state.project);
+    const after = { ...room, ...partial };
     state.exec({
       label: 'room appearance',
-      ops: [{ kind: 'room', before: state.project.room, after }],
+      ops: [{ kind: 'room', roomId: room.id, before: room, after }],
     });
   },
 
   setUnits: (units) => {
     const state = get();
-    const after = { ...state.project.room, units };
-    state.exec({
-      label: 'display units',
-      ops: [{ kind: 'room', before: state.project.room, after }],
-    });
+    // Display unit is project-wide: change every room in one command.
+    const ops = state.project.rooms.map((room) => ({
+      kind: 'room' as const,
+      roomId: room.id,
+      before: room,
+      after: { ...room, units },
+    }));
+    state.exec({ label: 'display units', ops });
+  },
+
+  setActiveRoom: (roomId) =>
+    set((s) => {
+      if (!s.project.rooms.some((r) => r.id === roomId)) return s;
+      return {
+        project: { ...s.project, activeRoomId: roomId },
+        selection: [],
+        selectedWall: null,
+        ghost: null,
+      };
+    }),
+
+  addRoom: () => {
+    const state = get();
+    const { command, roomId } = makeAddRoomCommand('add room', state.project);
+    state.exec(command);
+    set({ selection: [], selectedWall: null });
+    state.toast('info', `Added a room. Click it or use the room tabs to edit it.`);
+    void roomId;
+  },
+
+  duplicateRoom: (roomId) => {
+    const state = get();
+    const result = makeDuplicateRoomCommand('duplicate room', state.project, roomId);
+    if (!result) return;
+    state.exec(result.command);
+    set({ selection: [], selectedWall: null });
+  },
+
+  removeRoom: (roomId) => {
+    const state = get();
+    const cmd = makeRemoveRoomCommand('remove room', state.project, roomId);
+    if (!cmd) {
+      state.toast('warn', 'A project needs at least one room.');
+      return;
+    }
+    state.exec(cmd);
+    set({ selection: [], selectedWall: null });
+  },
+
+  renameRoom: (roomId, name) => {
+    const state = get();
+    state.exec(makeRenameRoomCommand('rename room', state.project, roomId, name));
   },
 
   renameProject: (name) => {
@@ -553,8 +615,8 @@ export const useScene = create<SceneStore>()((set, get) => ({
         if (!item) return false;
         return !validatePlacement(
           item,
-          state.project.items,
-          state.project.room,
+          roomItems(state.project, item.roomId ?? state.project.activeRoomId),
+          activeRoom(state.project),
           {
             checkCollisions: true,
             checkRoom: state.options.keepInRoom,
@@ -715,7 +777,7 @@ function positionCommand(
 function reshape(state: SceneStore, polygon: Vec2[], label: string): void {
   const prevWall =
     state.selectedWall !== null
-      ? wallInfo(roomPolygon(state.project.room), state.selectedWall)
+      ? wallInfo(roomPolygon(activeRoom(state.project)), state.selectedWall)
       : null;
   const cmd = makeReshapeCommand(label, state.project, polygon);
   if (!cmd) {
@@ -724,7 +786,7 @@ function reshape(state: SceneStore, polygon: Vec2[], label: string): void {
   }
   state.exec(cmd);
   if (!prevWall) return;
-  const newPoly = roomPolygon(useScene.getState().project.room);
+  const newPoly = roomPolygon(activeRoom(useScene.getState().project));
   let best = 0;
   let bestD = Infinity;
   for (let i = 0; i < newPoly.length; i++) {
@@ -746,12 +808,12 @@ function makeOpeningsCommand(
   openings: Opening[],
   label: string,
 ): Command {
-  const before = project.room;
+  const before = activeRoom(project);
   const walls = before.walls.map((w, i) =>
     i === wallIndex ? { ...w, openings: openings.length > 0 ? openings : undefined } : w,
   );
   const after: RoomConfig = { ...before, walls };
-  return { label, ops: [{ kind: 'room', before, after }] };
+  return { label, ops: [{ kind: 'room', roomId: before.id, before, after }] };
 }
 
 /** Candidate centre offsets to try when auto-placing a new opening on a wall. */
